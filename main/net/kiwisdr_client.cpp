@@ -72,6 +72,7 @@ static volatile bool s_want_disconnect = false;
 static volatile bool s_want_retune = false;
 
 static volatile bool s_kiwi_task_running = false;
+static volatile bool s_kiwi_task_finished = true;
 static TaskHandle_t s_kiwi_task_handle = nullptr;
 
 #define K85_KIWI_TASK_STACK_BYTES 8192
@@ -314,10 +315,12 @@ static void kiwi_background_task(void *arg) {
 
         vTaskDelay(pdMS_TO_TICKS(15));
     }
+    s_kiwi_task_finished = true;
     vTaskDelete(nullptr);
 }
 
 static bool start_kiwi_background_task(void) {
+    s_kiwi_task_finished = false;
     if (!s_kiwi_task_stack) {
         s_kiwi_task_stack = (StackType_t *)heap_caps_malloc(K85_KIWI_TASK_STACK_BYTES, MALLOC_CAP_SPIRAM);
         if (!s_kiwi_task_stack) {
@@ -454,7 +457,10 @@ static void run_session(void) {
 
     if (aborted || !s_connected) {
         s_kiwi_task_running = false;
-        vTaskDelay(pdMS_TO_TICKS(100));
+        int64_t stop_wait_start = esp_timer_get_time();
+        while (!s_kiwi_task_finished && (esp_timer_get_time() - stop_wait_start) < 3000000) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
         if (s_ws) { esp_websocket_client_stop(s_ws); esp_websocket_client_destroy(s_ws); s_ws = nullptr; }
         s_connected = false;
         M5.Speaker.setVolume(saved_volume);
@@ -542,7 +548,12 @@ static void run_session(void) {
     }
 
     s_kiwi_task_running = false;
-    vTaskDelay(pdMS_TO_TICKS(100));
+    {
+        int64_t stop_wait_start = esp_timer_get_time();
+        while (!s_kiwi_task_finished && (esp_timer_get_time() - stop_wait_start) < 3000000) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+    }
     if (s_ws) { esp_websocket_client_stop(s_ws); esp_websocket_client_destroy(s_ws); s_ws = nullptr; }
     s_connected = false;
 
