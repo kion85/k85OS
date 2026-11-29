@@ -30,11 +30,13 @@
 #include "core/heavy_lock.h"
 #include "core/status_bar.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
 using namespace k85;
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
 #include "core/fonts.h"
 
 #define K85_QS_HOLD_MS 800
@@ -72,7 +74,24 @@ extern "C" void app_main(void) {
     k85_log("Boot start");
     k85_check_panic_screen();
 
-    if (!k85_fs_init()) {
+    bool fs_ok = k85_fs_init();
+    if (!fs_ok && k85_fs_can_format()) {   // K85FS1: ask before erasing
+        M5.Display.fillScreen(0x000000);
+        M5.Display.setTextColor(0xFFFFFF, 0x000000);
+        M5.Display.setCursor(4, 4);
+        M5.Display.println("Storage damaged");
+        M5.Display.println("");
+        M5.Display.println("B = FORMAT (erases ALL");
+        M5.Display.println("settings and files)");
+        M5.Display.println("A = restart");
+        while (true) {
+            k85_input_update();
+            if (k85_btn_a_is_down()) esp_restart();
+            if (k85_btn_b_is_down()) { fs_ok = k85_fs_format_and_mount(); break; }
+            vTaskDelay(pdMS_TO_TICKS(30));
+        }
+    }
+    if (!fs_ok) {
         M5.Display.fillScreen(0x000000);
         M5.Display.setTextColor(0xFF0000, 0x000000);
         M5.Display.setCursor(4, 4);
@@ -87,6 +106,7 @@ extern "C" void app_main(void) {
     k85_post_report_check(post_report, PostCode::LITTLEFS_MOUNT_FAIL, true);
     k85_themes_load_custom();
     k85_log("Config loaded");
+    k85_log("HEAPDBG config: int=%u big=%u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     k85_tr_install(); // K85RU2: Russian phrase translator for every screen
     k85_headless_pre(); // K85HL1: no-display mode (screen goes to a RAM buffer)
     k85_headless_start(); // K85HL1: early, before the setup wizard
@@ -135,6 +155,7 @@ extern "C" void app_main(void) {
     }
 
     k85_menu_init();
+    k85_log("HEAPDBG menu: int=%u big=%u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     k85_menu_draw();
     k85_lock_screen_loop();
     k85_menu_draw();

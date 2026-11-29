@@ -425,7 +425,7 @@ static void sg_write_samples(void) {
 #define SG_MAXMEL     16
 #define SG_MAXNOTES   64
 #define SG_OPS_MAX    80000
-#define SG_MAX_DEPTH  24
+#define SG_MAX_DEPTH  12
 
 enum { SGN_NUM, SGN_VAR, SGN_SELF, SGN_NEG, SGN_NOT, SGN_ADD, SGN_SUB, SGN_MUL, SGN_DIV, SGN_MOD,
        SGN_EQ, SGN_NE, SGN_LT, SGN_GT, SGN_LE, SGN_GE, SGN_AND, SGN_OR, SGN_CALL };
@@ -626,7 +626,15 @@ static int sg_call(SgLex &L, const char *name) {
     return n;
 }
 
+static int sg_primary_inner(SgLex &L);
+static int sg_pdepth = 0;   // K85SEC13: every nesting level of an expression costs ~300 bytes of the 8 KB main stack
 static int sg_primary(SgLex &L) {
+    if (++sg_pdepth > 16) { sg_pdepth--; sg_err("expression is nested too deep"); return -1; }
+    int r = sg_primary_inner(L);
+    sg_pdepth--;
+    return r;
+}
+static int sg_primary_inner(SgLex &L) {
     sg_ws(L);
     char c = L.s[L.p];
     if (c == '(') {
@@ -656,7 +664,14 @@ static int sg_primary(SgLex &L) {
     sg_err("unexpected character in", L.s);
     return -1;
 }
+static int sg_unary_inner(SgLex &L);
 static int sg_unary(SgLex &L) {
+    if (++sg_pdepth > 16) { sg_pdepth--; sg_err("expression is nested too deep"); return -1; }
+    int r = sg_unary_inner(L);
+    sg_pdepth--;
+    return r;
+}
+static int sg_unary_inner(SgLex &L) {
     sg_ws(L);
     if (L.s[L.p] == '-') { L.p++; int e = sg_unary(L); return e < 0 ? -1 : sg_mk(SGN_NEG, e, 0); }
     if (L.s[L.p] == '!' && L.s[L.p + 1] != '=') { L.p++; int e = sg_unary(L); return e < 0 ? -1 : sg_mk(SGN_NOT, e, 0); }
@@ -858,9 +873,9 @@ static double sg_ev_call(const SgNode &n, const SgEnt *self) {
         case SGF_FLOOR: return floor(a[0]);
         case SGF_CEIL: return ceil(a[0]);
         case SGF_ROUND: return floor(a[0] + 0.5);
-        case SGF_RAND: { uint32_t m = a[0] < 1.0 ? 1u : (uint32_t)a[0]; return (double)(esp_random() % m); }
+        case SGF_RAND: { uint32_t m = !(a[0] >= 1.0) ? 1u : (a[0] > 4.0e9 ? 4000000000u : (uint32_t)a[0]);   return (double)(esp_random() % m); }   // K85SEC13: NaN gave m = 0 and a division by zero
         case SGF_RANDF: return (double)(esp_random() & 0xFFFFFFu) / 16777216.0;
-        case SGF_COUNT: {
+        case SGF_COUNT: { sgg->ops += sgg->nent_high;
             int c = 0;
             for (int i = 0; i < sgg->nent_high; i++) if (sgg->ents[i].alive && sgg->ents[i].kind == n.b) c++;
             return (double)c;
@@ -876,7 +891,7 @@ static double sg_ev_call(const SgNode &n, const SgEnt *self) {
         case SGF_SIGN: return a[0] > 0.0 ? 1.0 : (a[0] < 0.0 ? -1.0 : 0.0);
         case SGF_POW: return pow(a[0], a[1]);
         case SGF_DIST: { double dx = a[2] - a[0], dy = a[3] - a[1]; return sqrt(dx * dx + dy * dy); }
-        case SGF_HIT: {
+        case SGF_HIT: { sgg->ops += sgg->nent_high;
             int c = 0;
             for (int i = 0; i < sgg->nent_high; i++) {
                 const SgEnt &e = sgg->ents[i];
@@ -888,7 +903,7 @@ static double sg_ev_call(const SgNode &n, const SgEnt *self) {
     return 0.0;
 }
 static double sg_ev(int n, const SgEnt *self) {
-    if (n < 0) return 0.0;
+    if (n < 0 || ++sgg->ops > SG_OPS_MAX) return 0.0;   // K85SEC13: the work inside expressions counts, too
     const SgNode &nd = sgg->nodes[n];
     switch (nd.op) {
         case SGN_NUM: return nd.v;
@@ -913,7 +928,7 @@ static double sg_ev(int n, const SgEnt *self) {
     }
     return 0.0;
 }
-static int sg_iv(int n, const SgEnt *self) { return (int)floor(sg_ev(n, self)); }
+static int sg_iv(int n, const SgEnt *self) { double k85_v = floor(sg_ev(n, self)); if (!(k85_v == k85_v)) return 0; if (k85_v > 1024.0) k85_v = 1024.0; if (k85_v < -1024.0) k85_v = -1024.0; return (int)k85_v; }   // K85SEC13: huge coordinates and radii kept the draw loops busy for minutes
 static uint32_t sg_col(uint32_t c, int32_t cx, const SgEnt *self) { return cx >= 0 ? (((uint32_t)sg_ev(cx, self)) & 0xFFFFFF) : c; }
 
 static void sg_tmpl_eval(int ti, const SgEnt *self, char *out, size_t cap) {
@@ -1417,7 +1432,7 @@ static void sg_exec_stmt(int si, SgEnt *self) {
             break;
         case SGV_PLAY:
             if (s.kind >= 0) { sgg->mel_idx = s.kind; sgg->mel_pos = 0; sgg->mel_next = 0; }
-            else sg_tone(sg_iv(s.ex[0], self), sg_iv(s.ex[1], self));
+            else { double k85_hz = sg_ev(s.ex[0], self), k85_ms = sg_ev(s.ex[1], self); sg_tone((k85_hz >= 20.0 && k85_hz <= 12000.0) ? (int)k85_hz : 0, (k85_ms >= 1.0 && k85_ms <= 5000.0) ? (int)k85_ms : 0); }
             break;
         case SGV_FILL: c->fillScreen(sg_col(s.col, s.colx, self)); break;
         case SGV_GRADIENT:
@@ -1442,7 +1457,7 @@ static void sg_exec_stmt(int si, SgEnt *self) {
             c->drawPixel(sg_iv(s.ex[0], self), sg_iv(s.ex[1], self), sg_col(s.col, s.colx, self));
             break;
         case SGV_TEXT: {
-            char buf[96];
+            static char buf[96];   // K85SEC13: keep the text buffer out of the recursive frame
             sg_tmpl_eval(s.tmpl, self, buf, sizeof(buf));
             int x = sg_iv(s.ex[0], self), y = sg_iv(s.ex[1], self);
             int wpx = (int)strlen(buf) * 6 * s.size;
@@ -1780,7 +1795,27 @@ static void *sg_psram_malloc(size_t n) {
 }
 static bool sg_jhas(const cJSON *r, const char *k) { return cJSON_GetObjectItemCaseSensitive(r, k) != nullptr; }
 
+static int sg_json_depth(const char *s) {   // K85SEC13: cJSON recurses once per nesting level and the main task has only 8 KB of stack
+    int d = 0, mx = 0;
+    bool q = false;
+    for (; *s; s++) {
+        const char c = *s;
+        if (q) {
+            if (c == '\\' && s[1]) s++;
+            else if (c == '"') q = false;
+        } else if (c == '"') {
+            q = true;
+        } else if (c == '[' || c == '{') {
+            if (++d > mx) mx = d;
+        } else if ((c == ']' || c == '}') && d > 0) {
+            d--;
+        }
+    }
+    return mx;
+}
+
 static void run_game_from_json(char *json_buf, const char *base) {
+    if (sg_json_depth(json_buf) > 32) { sg_error_screen("JSON error", "Nested too deep\n(max 32 levels)"); return; }   // K85SEC13
     cJSON_Hooks hooks;
     hooks.malloc_fn = sg_psram_malloc;
     hooks.free_fn = free;
@@ -1790,7 +1825,7 @@ static void run_game_from_json(char *json_buf, const char *base) {
         char *k85_norm = nullptr;
         size_t k85_nn = 0;
         if (k85_json_normalize(json_buf, strlen(json_buf), &k85_norm, &k85_nn)) {
-            root = cJSON_Parse(k85_norm);
+            root = (sg_json_depth(k85_norm) <= 32) ? cJSON_Parse(k85_norm) : nullptr;   // K85SEC13
             free(k85_norm);
             if (!root) (void)cJSON_Parse(json_buf);   // the error position must point into json_buf again
         }

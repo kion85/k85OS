@@ -8,6 +8,7 @@
 #include "../core/svc_cfg.h"
 #include "../core/fs_guard.h"
 #include "../core/cron.h"
+#include "../core/config.h"   // k85_fs_info
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -48,6 +49,7 @@ struct Sess {
     bool user_given;
     bool have_rnfr;
     int fails;
+    uint32_t t0;   // K85SEC12: session start, for the pre-login deadline
     char user[40];
     char cwd[128];
     char rnfr[240];
@@ -106,6 +108,7 @@ static int read_line(Sess *s) {
         char c;
         int r = recv(s->ctl, &c, 1, 0);
         if (r == 1) {
+            if (!s->authed && now_ms() - s->t0 > 120000u) return -1;   // K85SEC12: no slow-drip before login
             last = now_ms();
             if (c == '\n') {
                 s->line[n] = 0;
@@ -117,7 +120,7 @@ static int read_line(Sess *s) {
         }
         if (r == 0) return 0;
         if (errno == EWOULDBLOCK || errno == EAGAIN) {
-            if (now_ms() - last > FTP_CTL_IDLE_MS) return -1;
+            if (now_ms() - last > (s->authed ? (uint32_t)FTP_CTL_IDLE_MS : 60000u)) return -1;   // K85SEC12: an unauthenticated client must not hold the server for 5 minutes
             continue;
         }
         if (errno == EINTR) continue;
@@ -334,6 +337,9 @@ static void do_stor(Sess *s, const char *arg) {
     // upload into a temp file, move into place only when complete
     char tmp[240];
     snprintf(tmp, sizeof(tmp), "%s.k85tmp", full);
+    size_t k85_ft = 0, k85_fu = 0, k85_limit = 0, k85_total = 0;
+    if (k85_fs_info(&k85_ft, &k85_fu) && k85_ft > k85_fu + 102400) k85_limit = k85_ft - k85_fu - 98304;   // K85SEC12: an upload may never fill LittleFS (96 KB stay free)
+    if (!k85_limit) { reply(s, 552, "Not enough free space"); return; }
     FILE *f = fopen(tmp, "wb");
     if (!f) { reply(s, 550, "Cannot create file"); return; }
 
@@ -347,6 +353,8 @@ static void do_stor(Sess *s, const char *arg) {
         int n = recv(dc, s->buf, FTP_XFER_BUF, 0);
         if (n > 0) {
             if (fwrite(s->buf, 1, (size_t)n, f) != (size_t)n) { ok = false; break; }
+            k85_total += (size_t)n;
+            if (k85_total > k85_limit) { ok = false; break; }
             if ((++iter & 15) == 0) vTaskDelay(1);
         } else if (n == 0) {
             break;
@@ -534,6 +542,7 @@ static bool handle(Sess *s) {
 
 static void session(Sess *s, int ctl, uint32_t peer_ip) {
     memset(s, 0, sizeof(*s));
+    s->t0 = now_ms();
     s->ctl = ctl;
     s->pasv = -1;
     s->peer_ip = peer_ip;

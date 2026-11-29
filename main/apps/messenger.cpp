@@ -15,6 +15,10 @@
 
 #include "M5Unified.h"
 #include "esp_now.h"
+#include "esp_random.h"
+#include "mbedtls/gcm.h"
+#include "mbedtls/md.h"
+#include "mbedtls/pkcs5.h"
 #include "esp_wifi.h"
 #include "esp_attr.h"
 #include "esp_timer.h"
@@ -34,7 +38,7 @@
 #define CHUNK         200
 #define LOG_N         40
 #define NPEER         8
-#define RX_DATA       216
+#define RX_DATA 250   // K85SEC17: a sealed packet is 246 bytes at most
 #define INBOX         "/littlefs/inbox"
 
 enum { T_HELLO = 1, T_MSG, T_FREQ, T_FACC, T_FDATA, T_FACK, T_FEND, T_FDONE };
@@ -142,6 +146,70 @@ static void ensure_peer(const uint8_t *mac) {
     p.encrypt = false;
     esp_now_add_peer(&p);
 }
+// K85SEC17: application-layer encryption (AES-128-GCM, key from a group password). ESP-NOW's own encryption cannot protect
+// broadcasts, so every packet (chat to everyone, hello, file chunks) is sealed here:  'K' '9' | nonce 12 | ciphertext | tag 16
+static bool s_enc_on = false;
+static uint8_t s_key[16];
+static uint8_t s_nonces[64][12];    // recent nonces: a captured packet cannot be replayed while its nonce is in the ring
+static int s_nonce_pos = 0;
+
+static int mg_hex(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static bool mg_load_key(void) {
+    char kh[40];
+    if (!k85_svc_get_str("msg_key", kh, sizeof(kh)) || strlen(kh) != 32) return false;
+    uint8_t k[16];
+    for (int i = 0; i < 16; i++) {
+        int hi = mg_hex(kh[2 * i]), lo = mg_hex(kh[2 * i + 1]);
+        if (hi < 0 || lo < 0) return false;
+        k[i] = (uint8_t)(hi * 16 + lo);
+    }
+    memcpy(s_key, k, sizeof(s_key));
+    return true;
+}
+
+static bool mg_send(const uint8_t *mac, const uint8_t *plain, size_t n) {
+    if (!s_enc_on) return esp_now_send(mac, plain, n) == ESP_OK;
+    if (n > 216) return false;
+    uint8_t wire[250];
+    wire[0] = 'K'; wire[1] = '9';
+    esp_fill_random(wire + 2, 12);
+    mbedtls_gcm_context g;
+    mbedtls_gcm_init(&g);
+    bool ok = mbedtls_gcm_setkey(&g, MBEDTLS_CIPHER_ID_AES, s_key, 128) == 0 &&
+              mbedtls_gcm_crypt_and_tag(&g, MBEDTLS_GCM_ENCRYPT, n, wire + 2, 12, wire, 2, plain, wire + 14, 16, wire + 14 + n) == 0;
+    mbedtls_gcm_free(&g);
+    return ok && esp_now_send(mac, wire, 14 + n + 16) == ESP_OK;
+}
+
+// false = drop the packet (forged, replayed, wrong key, or not matching our encryption setting)
+static bool mg_unwrap(RxItem &it) {
+    const bool sealed = (it.data[1] == '9');
+    if (!s_enc_on) return !sealed;
+    if (!sealed) return false;
+    if (it.len < 14 + (int)sizeof(Hdr) + 16) return false;
+    const int n = it.len - 14 - 16;
+    const uint8_t *nonce = it.data + 2;
+    for (int i = 0; i < 64; i++) if (!memcmp(s_nonces[i], nonce, 12)) return false;
+    static uint8_t plain[250];
+    mbedtls_gcm_context g;
+    mbedtls_gcm_init(&g);
+    bool ok = mbedtls_gcm_setkey(&g, MBEDTLS_CIPHER_ID_AES, s_key, 128) == 0 &&
+              mbedtls_gcm_auth_decrypt(&g, (size_t)n, nonce, 12, it.data, 2, it.data + 14 + n, 16, it.data + 14, plain) == 0;
+    mbedtls_gcm_free(&g);
+    if (!ok || plain[0] != 'K' || plain[1] != '8') return false;
+    memcpy(s_nonces[s_nonce_pos], nonce, 12);
+    s_nonce_pos = (s_nonce_pos + 1) % 64;
+    memcpy(it.data, plain, (size_t)n);
+    it.len = (uint16_t)n;
+    return true;
+}
+
 static bool tx(const uint8_t *mac, uint8_t type, uint8_t flags, uint16_t seq, const void *pl, uint16_t plen) {
     if (plen > 208) return false;
     uint8_t buf[RX_DATA];
@@ -149,10 +217,10 @@ static bool tx(const uint8_t *mac, uint8_t type, uint8_t flags, uint16_t seq, co
     h->m0 = 'K'; h->m1 = '8'; h->type = type; h->flags = flags; h->seq = seq; h->len = plen;
     if (plen) memcpy(buf + sizeof(Hdr), pl, plen);
     ensure_peer(mac);
-    return esp_now_send(mac, buf, sizeof(Hdr) + plen) == ESP_OK;
+    return mg_send(mac, buf, sizeof(Hdr) + plen);
 }
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-    if (!s_q || !info || len < (int)sizeof(Hdr) || len > RX_DATA || data[0] != 'K' || data[1] != '8') return;
+    if (!s_q || !info || len < (int)sizeof(Hdr) || len > RX_DATA || data[0] != 'K' || (data[1] != '8' && data[1] != '9')) return;
     RxItem it;
     memcpy(it.mac, info->src_addr, 6);
     it.rssi = info->rx_ctrl ? (int8_t)info->rx_ctrl->rssi : 0;
@@ -298,7 +366,7 @@ static void pump(TickType_t wait) {
     RxItem it;
     int n = 0;
     while (xQueueReceive(s_q, &it, n == 0 ? wait : 0) == pdTRUE) {
-        handle(it);
+        if (mg_unwrap(it)) handle(it);
         if (++n > 16) break;
     }
     idle(esp_timer_get_time());
@@ -584,12 +652,33 @@ static void apply_channel(void) {
     esp_wifi_set_channel((uint8_t)s_ch, WIFI_SECOND_CHAN_NONE);
 }
 
+// K85SEC17: group password -> AES-128 key (PBKDF2-SHA256); only the derived key is stored (service file, closed to shell and FTP)
+static bool mg_set_password(void) {
+    char pw[40] = "";
+    if (!k85_text_input("Group password (8+):", "", pw, sizeof(pw))) return false;
+    if (strlen(pw) < 8) { memset(pw, 0, sizeof(pw)); note("Too short (min 8)"); return false; }
+    k85_show_message("Deriving key...");
+    static const unsigned char salt[] = "k85os-messenger-v1";
+    uint8_t key[16];
+    bool ok = mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const unsigned char *)pw, strlen(pw), salt, sizeof(salt) - 1, 20000, 16, key) == 0;
+    memset(pw, 0, sizeof(pw));
+    if (!ok) { note("Key error"); return false; }
+    char kh[33];
+    for (int i = 0; i < 16; i++) snprintf(kh + 2 * i, 3, "%02x", key[i]);
+    memcpy(s_key, key, sizeof(s_key));
+    memset(key, 0, sizeof(key));
+    k85_svc_set_str("msg_key", kh);
+    return true;
+}
+
 void k85_run_messenger(void) {
     k85_wifi_init();
     bool hl = k85_headless_active();
     char v[8];
     if (k85_svc_get_str("msg_ch", v, sizeof(v))) { int c = atoi(v); if (c >= 1 && c <= 13) s_ch = c; }
     s_accept = k85_svc_get_bool("msg_rx", true);
+    s_enc_on = k85_svc_get_bool("msg_enc", false) && mg_load_key();   // K85SEC17
+    memset(s_nonces, 0, sizeof(s_nonces)); s_nonce_pos = 0;
     esp_wifi_get_mac(WIFI_IF_STA, s_my);
     uint8_t orig_ch = 1; { wifi_second_chan_t os; esp_wifi_get_channel(&orig_ch, &os); } if (hl) s_ch = orig_ch;
     char nk[16];
@@ -621,8 +710,8 @@ void k85_run_messenger(void) {
     s_cv->setFont(k85_ru_font());
     if (!s_cv->createSprite(M5.Display.width(), M5.Display.height())) { delete s_cv; s_cv = nullptr; }
 
-    static EXT_RAM_BSS_ATTR char labels[NPEER + 6][40];
-    const char *items[NPEER + 6];
+    static EXT_RAM_BSS_ATTR char labels[NPEER + 8][40];
+    const char *items[NPEER + 8];
     int pidx[NPEER];
     int sel = 0;
     int64_t last = 0;
@@ -652,6 +741,8 @@ void k85_run_messenger(void) {
         else snprintf(labels[n], sizeof(labels[0]), "Channel: %d", s_ch);
         items[n] = labels[n]; n++;
         int iRx = n;     snprintf(labels[n], sizeof(labels[0]), "Get files: %s", s_accept ? "ON" : "OFF"); items[n] = labels[n]; n++;
+        int iEnc = n;    snprintf(labels[n], sizeof(labels[0]), "Encrypt: %s", s_enc_on ? "ON" : "OFF"); items[n] = labels[n]; n++;
+        int iKey = n;    snprintf(labels[n], sizeof(labels[0]), "Group password"); items[n] = labels[n]; n++;
         int iInbox = n;  snprintf(labels[n], sizeof(labels[0]), "Inbox files"); items[n] = labels[n]; n++;
         int iExit = n;   snprintf(labels[n], sizeof(labels[0]), "Exit"); items[n] = labels[n]; n++;
         if (sel >= n) sel = n - 1;
@@ -681,6 +772,11 @@ void k85_run_messenger(void) {
             } else if (sel == iRx) {
                 s_accept = !s_accept;
                 k85_svc_set_bool("msg_rx", s_accept);
+            } else if (sel == iEnc) {
+                if (s_enc_on) { s_enc_on = false; k85_svc_set_bool("msg_enc", false); }
+                else if (mg_load_key() || mg_set_password()) { s_enc_on = true; k85_svc_set_bool("msg_enc", true); s_nonce_pos = 0; }
+            } else if (sel == iKey) {
+                if (mg_set_password()) { s_enc_on = true; k85_svc_set_bool("msg_enc", true); }
             } else if (sel == iInbox) {
                 show_inbox();
             } else if (sel == iExit) {

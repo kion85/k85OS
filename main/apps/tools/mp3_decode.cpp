@@ -1,4 +1,4 @@
-﻿#include "mp3_decode.h"
+#include "mp3_decode.h"
 #include "M5Unified.h"
 #include "mp3dec.h"
 #include "esp_log.h"
@@ -43,6 +43,16 @@ bool k85_mp3_open(const char *path, K85Mp3Info *info) {
     s_file_size = ftell(s_file);
     fseek(s_file, 0, SEEK_SET);
 
+        {   // K85FIX10: skip an ID3v2 tag (cover art can be bigger than the 10 KB read buffer)
+        unsigned char k85_h[10];
+        if (fread(k85_h, 1, 10, s_file) == 10 && !memcmp(k85_h, "ID3", 3) && k85_h[6] < 0x80 && k85_h[7] < 0x80 && k85_h[8] < 0x80 && k85_h[9] < 0x80) {
+            long k85_sz = ((long)k85_h[6] << 21) | ((long)k85_h[7] << 14) | ((long)k85_h[8] << 7) | (long)k85_h[9];
+            k85_sz += 10 + ((k85_h[5] & 0x10) ? 10 : 0);
+            fseek(s_file, k85_sz < s_file_size ? k85_sz : 0, SEEK_SET);
+        } else {
+            fseek(s_file, 0, SEEK_SET);
+        }
+    }
     s_inbuf = (unsigned char *)malloc(READBUF_SIZE);
     if (!s_inbuf) { fclose(s_file); s_file = nullptr; return false; }
 
@@ -90,7 +100,7 @@ bool k85_mp3_decode_and_feed_next_frame(double *position_sec_out) {
     if (s_bytes_left <= 0) return false;
 
     MP3FrameInfo fi;
-    if (MP3GetNextFrameInfo(s_dec, &fi, s_read_ptr) != 0) return false;
+    if (MP3GetNextFrameInfo(s_dec, &fi, s_read_ptr) != 0) { s_read_ptr++; s_bytes_left--; return true; }   // K85FIX10: skip a false sync word instead of ending the song
 
     int err = MP3Decode(s_dec, &s_read_ptr, &s_bytes_left, s_pcm_buf, 0);
     if (err != 0) {

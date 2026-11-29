@@ -42,7 +42,7 @@ static bool run_broker_setup(void) {
 
     char password[64] = "";
     if (username[0]) {
-        k85_text_input("Password:", "", password, sizeof(password));
+        if (!k85_text_input("Password (blank=keep):", "", password, sizeof(password)) || !password[0]) snprintf(password, sizeof(password), "%s", g_config.mqtt_password);   // K85FIX9: a blank answer erased the stored password
     }
 
     snprintf(g_config.mqtt_broker_uri, sizeof(g_config.mqtt_broker_uri), "%s", uri);

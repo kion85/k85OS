@@ -94,7 +94,9 @@ static int ks_fetch_dir(const char *path, KsEntry *out, int *count) {
     char enc[160];
     ks_encode_path(path, enc, sizeof(enc));
     char url[300];
-    snprintf(url, sizeof(url), "https://api.github.com/repos/%s/%s/contents/%s", KS_OWNER, KS_REPO, enc);
+    const bool rel = (path[0] == '@');   // K85REL1: "@tag" = release asset list
+    if (rel) snprintf(url, sizeof(url), "https://api.github.com/repos/%s/%s/releases/tags/%s", KS_OWNER, KS_REPO, path + 1);
+    else snprintf(url, sizeof(url), "https://api.github.com/repos/%s/%s/contents/%s", KS_OWNER, KS_REPO, enc);
 
     const size_t cap = 120 * 1024;
     char *buf = (char *)heap_caps_calloc(1, cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -131,6 +133,31 @@ static int ks_fetch_dir(const char *path, KsEntry *out, int *count) {
 
     cJSON *root = cJSON_Parse(buf);
     free(buf);
+    if (rel) {   // K85REL1: release assets instead of branch files
+        cJSON *as = cJSON_IsObject(root) ? cJSON_GetObjectItem(root, "assets") : nullptr;
+        if (!cJSON_IsArray(as)) { cJSON_Delete(root); return 0; }
+        int kk = 0;
+        const int ta = cJSON_GetArraySize(as);
+        for (int i = 0; i < ta && kk < KS_MAX; i++) {
+            cJSON *it = cJSON_GetArrayItem(as, i);
+            cJSON *nm = cJSON_GetObjectItem(it, "name");
+            cJSON *du = cJSON_GetObjectItem(it, "browser_download_url");
+            cJSON *sz = cJSON_GetObjectItem(it, "size");
+            if (!cJSON_IsString(nm) || !cJSON_IsString(du)) continue;
+            if (strlen(du->valuestring) >= sizeof(out[0].url)) continue;
+            KsEntry &e = out[kk];
+            memset(&e, 0, sizeof(e));
+            snprintf(e.name, sizeof(e.name), "%.47s", nm->valuestring);
+            snprintf(e.path, sizeof(e.path), "%.47s", e.name);
+            e.dir = false;
+            e.size = cJSON_IsNumber(sz) ? (uint32_t)sz->valuedouble : 0;
+            snprintf(e.url, sizeof(e.url), "%s", du->valuestring);
+            kk++;
+        }
+        cJSON_Delete(root);
+        *count = kk;
+        return 1;
+    }
     if (!cJSON_IsArray(root)) { cJSON_Delete(root); return 0; }
     int total = cJSON_GetArraySize(root);
     int k = 0;
@@ -153,6 +180,17 @@ static int ks_fetch_dir(const char *path, KsEntry *out, int *count) {
         k++;
     }
     cJSON_Delete(root);
+    if (path[0] == 0) {   // K85REL1: release folders in the root list
+        static const char *rt[] = { "thm", "lua", "game" };
+        for (int i = 0; i < 3 && k < KS_MAX + 3; i++) {
+            KsEntry &e = out[k];
+            memset(&e, 0, sizeof(e));
+            snprintf(e.name, sizeof(e.name), "[rel] %s", rt[i]);
+            snprintf(e.path, sizeof(e.path), "@%s", rt[i]);
+            e.dir = true;
+            k++;
+        }
+    }
     *count = k;
     return 1;
 }
@@ -285,7 +323,7 @@ static void ks_handle_file(KsEntry *ents, int n, int idx) {
         const char *yn2[] = { k85_sg == KS_SIG_OK ? "Run now (signed)" : "Keep, do not run", k85_sg == KS_SIG_OK ? "Later" : "Run UNSIGNED" };
         if (k85_run_list_menu(k85_sg == KS_SIG_OK ? "Script saved (signed)" : "Script UNSIGNED", yn2, 2, nullptr) == (k85_sg == KS_SIG_OK ? 0 : 1)) {
             static EXT_RAM_BSS_ATTR char jout[1024];
-            bool jok = k85_js_run_file(dest, jout, sizeof(jout), true);
+            bool jok = k85_js_run_file_restricted(dest, jout, sizeof(jout), true);   // K85SEC16: no shell, no file writes
             char jm[260];
             snprintf(jm, sizeof(jm), "%.190s\nA+B=back", jout[0] ? jout : (jok ? "(done)" : "(failed)"));
             ks_msg_wait(jm);
@@ -367,7 +405,7 @@ static void ks_browse(KsEntry *ents) {
 
 void k85_run_kstore(void) {
     if (!ks_wifi_ready()) return;
-    KsEntry *ents = (KsEntry *)heap_caps_calloc(KS_MAX, sizeof(KsEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    KsEntry *ents = (KsEntry *)heap_caps_calloc(KS_MAX + 3, sizeof(KsEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!ents) { k85_show_message("Out of memory"); vTaskDelay(pdMS_TO_TICKS(1500)); return; }
     ks_browse(ents);
     free(ents);

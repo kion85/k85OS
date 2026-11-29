@@ -234,12 +234,14 @@ static void bk_save(void) {
 
     bk_msg("Backup", "Encrypting and saving ...", "(takes a few seconds)", nullptr, "");
     k85_config_save();                                  // the file must match the settings in RAM
-    const long csz = bk_file_size(CONFIG_FILE_PATH);
+    size_t plain_n = 0;
+    char *plain_txt = k85_config_export_plain(&plain_n);   // plain secrets: the backup must not depend on this device key
+    const long csz = plain_txt ? (long)plain_n : -1;
     if (csz <= 0 || csz > BK_MAX) { bk_wipe(pw, sizeof(pw)); bk_info("Backup failed", "Config file not readable", nullptr, nullptr); return; }
-    uint8_t *plain = (uint8_t *)bk_alloc((size_t)csz);
+    uint8_t *plain = (uint8_t *)plain_txt;
     if (!plain) { bk_wipe(pw, sizeof(pw)); bk_info("Error", "Not enough memory", nullptr, nullptr); return; }
-    FILE *cf = fopen(CONFIG_FILE_PATH, "rb");
-    const size_t rd = cf ? fread(plain, 1, (size_t)csz, cf) : 0;
+    FILE *cf = nullptr;
+    const size_t rd = (size_t)csz;
     if (cf) fclose(cf);
     if (rd != (size_t)csz) {
         bk_wipe(plain, (size_t)csz); free(plain); bk_wipe(pw, sizeof(pw));
@@ -320,14 +322,8 @@ static void bk_restore(void) {
     bk_msg("Restore", "Restoring ...", nullptr, nullptr, "");
 
     bool ok = false;
-    FILE *w = fopen(BK_NEW, "wb");                      // staged on LittleFS first
-    bool wok = w && fwrite(plain, 1, plen, w) == plen;
-    if (w && fclose(w) != 0) wok = false;
-    if (wok && bk_file_size(BK_NEW) == (long)plen) {
-        bk_copy(CONFIG_FILE_PATH, BK_PREV, nullptr);    // safety copy of the current settings
-        if (rename(BK_NEW, CONFIG_FILE_PATH) == 0) ok = true;
-        else ok = bk_copy(BK_NEW, CONFIG_FILE_PATH, nullptr);
-    }
+    bk_copy(CONFIG_FILE_PATH, BK_PREV, nullptr);        // safety copy of the current settings
+    ok = k85_config_import_text((const char *)plain);   // secrets are re-encrypted with this device key on save
     cleanup();
 
     if (ok && k85_config_load()) {

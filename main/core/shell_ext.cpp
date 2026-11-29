@@ -137,6 +137,11 @@ static bool fs_path(const char *arg, char *full, size_t n, bool allow_root) {
     while (*p == '/') p++;
     if (strstr(p, "..")) return false;
     if (!*p && !allow_root) return false;
+    if (!allow_root) {   // K85SEC15: "." and "./" are the filesystem root, too ("rm -r ." got past the root guard)
+        const char *k85_q = p;
+        while (k85_q[0] == '.' && (k85_q[1] == '/' || k85_q[1] == 0)) { k85_q += k85_q[1] ? 2 : 1; while (*k85_q == '/') k85_q++; }
+        if (!*k85_q) return false;
+    }
     if (*p) snprintf(full, n, "%s/%s", K85_FS_ROOT, p);
     else snprintf(full, n, "%s", K85_FS_ROOT);
     size_t l = strlen(full);
@@ -319,6 +324,14 @@ static void cmd_wc(int argc, char **argv, Out *o) {
 
 // ---------- files ----------
 static bool copy_one(const char *src, const char *dst, Out *o, const char *cmd) {
+    {   // K85SEC15: a copy must never fill LittleFS (96 KB stay free for the settings)
+        struct stat k85_ss;
+        size_t k85_ft = 0, k85_fu = 0;
+        if (stat(src, &k85_ss) == 0 && k85_fs_info(&k85_ft, &k85_fu) && k85_ft > k85_fu && (size_t)k85_ss.st_size + 98304 > k85_ft - k85_fu) {
+            o_printf(o, "%s: not enough free space\r\n", cmd);
+            return false;
+        }
+    }
     FILE *in = fopen(src, "rb");
     if (!in) { o_printf(o, "%s: cannot open source\r\n", cmd); return false; }
     char *buf = xalloc(2048);
@@ -626,8 +639,11 @@ static void cmd_watch(int argc, char **argv, Out *o) {
         size_t l = strlen(sub);
         snprintf(sub + l, sizeof(sub) - l, "%s%s", k > i ? " " : "", argv[k]);
     }
+    static thread_local int tl_watch_depth = 0;   // K85SEC15: nested "watch watch ..." ran 3^N times and overflowed the task stack
+    if (tl_watch_depth >= 2) { o_puts(o, "watch: nested too deep\r\n"); return; }
     char *tmp = xalloc(o->cap ? o->cap : 1);
     if (!tmp) { o_puts(o, "watch: out of memory\r\n"); return; }
+    tl_watch_depth++;
     for (int k = 1; k <= count; k++) {
         o_printf(o, "--- %d/%d: %s ---\r\n", k, count, sub);
         tmp[0] = 0;
@@ -635,6 +651,7 @@ static void cmd_watch(int argc, char **argv, Out *o) {
         o_puts(o, tmp);
         if (k < count) vTaskDelay(pdMS_TO_TICKS(sec * 1000));
     }
+    tl_watch_depth--;
     free(tmp);
 }
 

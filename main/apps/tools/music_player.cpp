@@ -167,6 +167,7 @@ static bool parse_wav(const uint8_t *data, size_t size, WavInfo &info) {
         }
 
         size_t advance = chunk_size + (chunk_size % 2);
+                if ((size_t)advance > size - chunk_data) break;   // K85SEC13: a huge chunk size wrapped pos around and looped forever
         pos = chunk_data + advance;
         if (have_fmt && have_data) break;
     }
@@ -317,7 +318,7 @@ static void play_wav_file(const char *path) {
     fclose(f);
 
     WavInfo wav = {};
-    if (!parse_wav(data, (size_t)size, wav) || wav.bits_per_sample != 16) {
+    if (!parse_wav(data, (size_t)size, wav) || wav.bits_per_sample != 16 || wav.channels < 1 || wav.channels > 2 || wav.sample_rate < 4000 || wav.sample_rate > 96000 || wav.data_size < 4) {   // K85SEC13
         free(data);
         k85_show_message("Unsupported WAV\n(need 16-bit PCM)\nA+B=back");
         vTaskDelay(pdMS_TO_TICKS(2000));
@@ -329,7 +330,14 @@ static void play_wav_file(const char *path) {
     const char *fname = strrchr(path, '/');
     fname = fname ? fname + 1 : path;
 
+        if (wav.data_offset & 3) {   // K85FIX10: keep the samples 4-byte aligned (int16 reads at odd addresses fault)
+        const size_t k85_sh = wav.data_offset & 3;
+        memmove(data + wav.data_offset - k85_sh, data + wav.data_offset, wav.data_size);
+        wav.data_offset -= k85_sh;
+    }
+
     auto play_from = [&](size_t byte_pos) {
+        byte_pos &= ~(size_t)3;   // K85FIX10: an odd byte position is a misaligned int16 pointer
         size_t remaining = wav.data_size - byte_pos;
         size_t samples = remaining / sizeof(int16_t);
         const int16_t *ptr = (const int16_t *)(data + wav.data_offset + byte_pos);

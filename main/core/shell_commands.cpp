@@ -90,7 +90,7 @@ static void cmd_ls(const char *arg, char *out, size_t out_size) {
 }
 
 static void cmd_cat(const char *arg, char *out, size_t out_size) {
-    if (is_blocked_path(arg)) {
+    if (is_blocked_path(arg) || strstr(arg, "..")) {   // K85SEC15
         snprintf(out, out_size, "cat: access denied\r\n");
         return;
     }

@@ -24,6 +24,7 @@
 #include "esp_random.h"
 #include <cmath>
 #include "esp_heap_caps.h"
+#include "esp_attr.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -377,7 +378,9 @@ void k85_lock_screen_loop(void) {
                 char entered[32] = "";
                 bool submitted = k85_text_input("Enter password:", "", entered, sizeof(entered));
 
-                static int k85_lock_fails = 0;   // K85SEC7: growing delay after wrong passwords (a correct one or a reboot resets it)
+                static RTC_NOINIT_ATTR uint32_t k85_lock_magic;   // K85SEC16: the counter now survives esp_restart(); a power-on shows garbage here and the magic tells it apart
+        static RTC_NOINIT_ATTR int k85_lock_fails;
+        if (k85_lock_magic != 0x4B38354Cu) { k85_lock_magic = 0x4B38354Cu; k85_lock_fails = 0; }
                 const bool k85_pw_ok = submitted && k85_lock_verify_password(entered, g_config.lock_password);
                 if (submitted && !k85_pw_ok) {
                     k85_lock_fails++;

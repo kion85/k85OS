@@ -49,7 +49,7 @@ static bool validate(const uint8_t *b, size_t n, uint32_t *count, uint32_t *rate
     if (c == 0 || c > 8192 || r < 4000 || r > 48000) return false;
     if (12 + (size_t)c * sizeof(VEntry) > n) return false;
     const VEntry *e = (const VEntry *)(b + 12);
-    for (uint32_t i = 0; i < c; i++) if ((size_t)e[i].off + e[i].len > n) return false;
+    for (uint32_t i = 0; i < c; i++) if ((uint64_t)e[i].off + e[i].len > (uint64_t)n) return false;   // K85SEC14: the 32-bit sum wrapped around and let a clip point outside the pack
     *count = c; *rate = r;
     return true;
 }
