@@ -47,7 +47,7 @@ bool k85_apprepo_fetch_uefi_theme_list(char out_names[][64], char out_urls[][256
     }
 
     char url[160];
-    snprintf(url, sizeof(url), "https://api.github.com/repos/%s/%s/releases/tags/uefi",
+    snprintf(url, sizeof(url), "https://api.github.com/repos/%s/%s/releases/tags/thm",
              K85_APPREPO_OWNER, K85_APPREPO_REPO);
 
     // 4096 байт было мало для ответа GitHub API с 13+ ассетами (JSON легко
@@ -226,14 +226,20 @@ bool k85_apprepo_download_file(const char *url, const char *dest_path) {   // K8
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
     if (!client) return false;
 
-    esp_err_t err = esp_http_client_open(client, 0);
-    if (err != ESP_OK) {
-        esp_http_client_cleanup(client);
-        return false;
+    esp_err_t err = ESP_FAIL;
+    int status = 0;
+    for (int hop = 0; hop < 5; hop++) {   // K85REL2: GitHub release links answer 302 to another host, open() does not follow redirects
+        err = esp_http_client_open(client, 0);
+        if (err != ESP_OK) { esp_http_client_cleanup(client); return false; }
+        esp_http_client_fetch_headers(client);
+        status = esp_http_client_get_status_code(client);
+        if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+            if (esp_http_client_set_redirection(client) != ESP_OK) break;
+            esp_http_client_close(client);
+            continue;
+        }
+        break;
     }
-    esp_http_client_fetch_headers(client);
-
-    int status = esp_http_client_get_status_code(client);
     if (status != 200) {
         esp_http_client_close(client);
         esp_http_client_cleanup(client);

@@ -162,7 +162,7 @@ int k85_wifi_scan(char ssids_out[][33], int max_results) {
     if (ap_count == 0) return 0;
 
     wifi_ap_record_t *records = (wifi_ap_record_t *)malloc(sizeof(wifi_ap_record_t) * ap_count);
-    if (!records) return 0;
+    if (!records) { esp_wifi_clear_ap_list(); return 0; }   // K85FIX9: otherwise the driver keeps the scan list in RAM
     esp_wifi_scan_get_ap_records(&ap_count, records);
 
     int n = 0;

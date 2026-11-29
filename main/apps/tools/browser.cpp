@@ -287,7 +287,7 @@ static void url_norm(char *u) {
     if (!path) return;
     char *q = path;
     while (*q && *q != '?') q++;
-    static char tail[BR_URL_MAX];
+    static char tail[BR_URL_MAX * 2];   // K85FIX8: a long query string was cut at 299 characters
     snprintf(tail, sizeof(tail), "%s", q);
     *q = 0;
     static char out[BR_URL_MAX * 2];
@@ -670,6 +670,7 @@ static void on_tag(Out &o, const char *name, bool closing, const char *tag, size
 static void parse_html(Page *pg, const char *h, size_t n, bool cp1251, const char *base) {
     Out o = {}; o.buf = pg->txt; o.sty = pg->sty; o.cap = BR_TXT_CAP; o.sp = true; o.pg = pg; o.open = -1; o.base = base;
     snprintf(s_faction, sizeof(s_faction), "%s", base); s_fhidden[0] = 0;
+    s_flink = -1; s_fname[0] = 0; s_fval[0] = 0;   // K85FIX8: form state of the previous page must not leak into this one
     Out t = {}; t.buf = pg->title; t.cap = sizeof(pg->title); t.sp = true; t.open = -1;
     size_t i = 0;
     while (i < n) {
@@ -1112,6 +1113,7 @@ static void show_image(const char *url) {
     if (f.len >= f.cap) msg = "Image too big";
     else if (!img_dims((const uint8_t *)f.buf, f.len, &type, &w, &h, &prog)) msg = "Not a JPG/PNG";
     else if (prog) msg = "Progressive JPG n/a";
+    else if ((long long)w * h > 6000000LL) msg = "Image too large";   // K85FIX8: a small file can decode into a huge picture
     if (msg) { free(f.buf); draw_status(msg, l2); wait_ack(2500); return; }
 
     auto &d = M5.Display;

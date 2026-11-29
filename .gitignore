@@ -7,7 +7,6 @@ __pycache__/
 dependencies.lock
 
 # Generated build artifacts — не хранить в репо
-sdkconfig
 ptable_dump*.bin
 pytest_hello_world.py
 
@@ -51,3 +50,8 @@ bugscan.ps1
 sdkconfig.bak*
 sdkconfig.logsoff
 sdkconfig.sizebak
+
+*.ver93bak
+
+build_full.txt
+sdkconfig.keep

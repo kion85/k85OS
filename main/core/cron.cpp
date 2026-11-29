@@ -150,6 +150,10 @@ int k85_cron_reload(void) {
         size_t r = fread(buf, 1, 2048, f);
         fclose(f);
         buf[r] = 0;
+        if (r == 2048) {   // K85FIX11: the last line may be cut in the middle of a command
+            char *k85_nl = strrchr(buf, '\n');
+            if (k85_nl) *k85_nl = 0; else buf[0] = 0;
+        }
 
         char *pos = buf;
         while (pos && *pos && count < CRON_MAX_JOBS) {

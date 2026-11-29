@@ -18,6 +18,8 @@
 #include "../net/wifi.h"
 
 #include "esp_heap_caps.h"
+#include "esp_attr.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -35,7 +37,7 @@ static const char *TAG = "k85_script";
 #define K85_STARTUP_PATH "/littlefs/startup.sh"
 #define K85_MAX_VARS     8
 #define K85_MAX_ALIASES  8
-#define K85_MAX_NEST     4
+#define K85_MAX_NEST     3   // K85SEC14: the boot and cron tasks have 6 KB of stack
 
 struct Var   { char name[16]; char val[64]; };
 struct Alias { char name[16]; char cmd[96]; };
@@ -43,6 +45,9 @@ struct Alias { char name[16]; char cmd[96]; };
 static Var   s_vars[K85_MAX_VARS];
 static Alias s_aliases[K85_MAX_ALIASES];
 static int   s_nest = 0;
+#define K85_RB_MAGIC 0x4B38355Au
+static RTC_NOINIT_ATTR uint32_t s_rb_magic;   // K85SEC14: survives esp_restart(); after a power-on it is garbage and the magic tells it apart
+static RTC_NOINIT_ATTR uint32_t s_rb_count;
 
 static SemaphoreHandle_t tbl_mtx(void) {
     static StaticSemaphore_t buf;
@@ -171,6 +176,8 @@ static void exec_line(const char *raw, char *out, size_t out_size, bool *stop) {
     }
     if (!strcmp(first, "reboot")) {
         ESP_LOGW(TAG, "script requested reboot");
+        if (s_rb_magic != K85_RB_MAGIC) { s_rb_magic = K85_RB_MAGIC; s_rb_count = 0; }
+        s_rb_count++;   // K85SEC14: counted, so that a reboot loop can be stopped
         vTaskDelay(pdMS_TO_TICKS(500));
         esp_restart();
         return;
@@ -545,6 +552,13 @@ static void boot_task(void *arg) {
         return;
     }
 
+    if (rr == ESP_RST_SW && s_rb_magic == K85_RB_MAGIC && s_rb_count >= 3) {   // K85SEC14: startup.sh or crontab keeps rebooting the device
+        ESP_LOGW(TAG, "reboot loop from a script: automation skipped this boot");
+        s_rb_count = 0;
+        vTaskDelete(nullptr);
+        return;
+    }
+
     if (k85_svc_get_bool("cron", false)) k85_cron_start();
 
     if (k85_svc_get_bool("startup", true)) {
@@ -565,6 +579,11 @@ static void boot_task(void *arg) {
 
 void k85_automation_boot(void) {
     xTaskCreate(boot_task, "k85_boot", 6144, nullptr, 3, nullptr);
+    static esp_timer_handle_t k85_rb_timer = nullptr;   // K85SEC14: two minutes of normal running end the loop counting
+    esp_timer_create_args_t k85_rb_args = {};
+    k85_rb_args.callback = [](void *) { s_rb_count = 0; };
+    k85_rb_args.name = "rb_clear";
+    if (esp_timer_create(&k85_rb_args, &k85_rb_timer) == ESP_OK) esp_timer_start_once(k85_rb_timer, 120000000ULL);
 }
 
 #pragma GCC diagnostic pop

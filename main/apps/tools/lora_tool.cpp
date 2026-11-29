@@ -114,7 +114,11 @@ static bool lora_detect_module() {
 static void ask_pin(const char *prompt, int *pin_out) {
     char buf[8];
     snprintf(buf, sizeof(buf), "%d", *pin_out);
-    if (k85_text_input(prompt, buf, buf, sizeof(buf))) *pin_out = atoi(buf);
+    if (k85_text_input(prompt, buf, buf, sizeof(buf))) {
+        int k85_p = atoi(buf);
+        if (k85_p == -1 || (k85_p >= 0 && k85_p <= 21) || (k85_p >= 38 && k85_p <= 48)) *pin_out = k85_p;
+        else { k85_show_message("Pin not allowed\n(flash/PSRAM pins)"); vTaskDelay(pdMS_TO_TICKS(1400)); }   // K85FIX9
+    }
 }
 
 static void set_pins_menu() {

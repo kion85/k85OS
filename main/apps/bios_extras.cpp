@@ -206,7 +206,7 @@ static bool copy_file(const char *src, const char *dst_tmp, const char *dst) {
     fclose(in);
     if (fclose(out) != 0) ok = false;
     if (ok) {
-        unlink(dst);
+        /* K85FIX12: no unlink first: rename() replaces the file atomically on LittleFS, a power cut between the two lost it */
         ok = (rename(dst_tmp, dst) == 0);
     }
     if (!ok) unlink(dst_tmp);

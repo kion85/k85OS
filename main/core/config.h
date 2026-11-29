@@ -129,11 +129,15 @@ typedef struct {
 extern k85_config_t g_config;
 
 // ---------- API ----------
-bool k85_fs_init(void);              // РјРѕРЅС‚РёСЂРѕРІР°РЅРёРµ LittleFS
+bool k85_fs_init(void);
+bool k85_fs_can_format(void);
+bool k85_fs_format_and_mount(void);              // РјРѕРЅС‚РёСЂРѕРІР°РЅРёРµ LittleFS
 bool k85_fs_info(size_t *total_bytes, size_t *used_bytes); // СЂР°Р·РјРµСЂ LittleFS РґР»СЏ System Info
 void k85_config_defaults(k85_config_t *cfg);
 bool k85_config_load(void);          // load + deep-merge РґРµС„РѕР»С‚РѕРІ
 bool k85_config_save(void);
+char *k85_config_export_plain(size_t *len);
+bool k85_config_import_text(const char *json);
 
 int  k85_get_high_score(const char *game);
 bool k85_set_high_score_if_better(const char *game, int value);

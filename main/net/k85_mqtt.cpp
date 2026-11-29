@@ -37,6 +37,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
             if (s_evt_group) xEventGroupSetBits(s_evt_group, MQTT_ERROR_BIT);
             break;
         case MQTT_EVENT_DATA: {
+            if (event->current_data_offset != 0 || !event->topic) break;   // K85FIX9: continuation fragments have no topic and overwrote the message
             int tlen = event->topic_len < (int)sizeof(s_last_topic) - 1 ? event->topic_len : (int)sizeof(s_last_topic) - 1;
             int dlen = event->data_len < (int)sizeof(s_last_message) - 1 ? event->data_len : (int)sizeof(s_last_message) - 1;
             memcpy(s_last_topic, event->topic, tlen);

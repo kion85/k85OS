@@ -306,7 +306,8 @@ static void send_nxdomain(int sock, const struct sockaddr_in *client_addr, uint8
 static void forward_to_upstream(int sock, const struct sockaddr_in *client_addr, uint8_t *req, int req_len) {
     esp_netif_dns_info_t dns_info = {};
     uint32_t upstream_ip = 0;
-    if (s_sta_netif && esp_netif_get_dns_info(s_sta_netif, ESP_NETIF_DNS_MAIN, &dns_info) == ESP_OK &&
+    esp_netif_t *k85_sta = s_sta_netif ? s_sta_netif : esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");   // K85FIX8: s_sta_netif was never set, so DNS always went to 8.8.8.8
+    if (k85_sta && esp_netif_get_dns_info(k85_sta, ESP_NETIF_DNS_MAIN, &dns_info) == ESP_OK &&
         dns_info.ip.u_addr.ip4.addr != 0) {
         upstream_ip = dns_info.ip.u_addr.ip4.addr;
     } else {
@@ -335,7 +336,7 @@ static void forward_to_upstream(int sock, const struct sockaddr_in *client_addr,
 
 static void dns_filter_task(void *arg) {
     int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (sock < 0) { vTaskDelete(nullptr); return; }
+    if (sock < 0) { s_dns_task_handle = nullptr; vTaskDelete(nullptr); return; }   // K85FIX8
 
     struct timeval tv = { .tv_sec = 0, .tv_usec = 400000 };
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
@@ -351,7 +352,7 @@ static void dns_filter_task(void *arg) {
     }
     addr.sin_addr.s_addr = k85_bind_ip;
     addr.sin_port = htons(53);
-    bind(sock, (struct sockaddr *)&addr, sizeof(addr));
+    if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) != 0) { k85_log("dns-filter: bind failed"); close(sock); s_dns_task_handle = nullptr; vTaskDelete(nullptr); return; }   // K85FIX8
 
     uint8_t buf[512];
     while (s_dns_running) {
@@ -360,7 +361,7 @@ static void dns_filter_task(void *arg) {
         int len = recvfrom(sock, buf, sizeof(buf), 0, (struct sockaddr *)&client_addr, &client_len);
         if (len <= 0) continue;
 
-        char qname[130];
+        char qname[256];   // K85FIX8: a DNS name is up to 253 characters; the old buffer cut the end of long names and a padded name dodged the block rules
         int question_end = 0;
         if (!parse_dns_qname(buf, len, qname, sizeof(qname), &question_end)) continue;
 
@@ -389,7 +390,7 @@ static void start_dns_filter(void) {
 static void stop_dns_filter(void) {
     if (!s_dns_task_handle) return;
     s_dns_running = false;
-    vTaskDelay(pdMS_TO_TICKS(600));
+    for (int k85_w = 0; k85_w < 40 && s_dns_task_handle; k85_w++) vTaskDelay(pdMS_TO_TICKS(100));   // K85FIX8: the task may still wait for an upstream answer; a new filter started too early would not run
 }
 
 bool k85_router_dns_rule_add(const char *mac_or_star, const char *domain_suffix) {

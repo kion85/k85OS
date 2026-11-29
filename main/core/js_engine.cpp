@@ -51,6 +51,7 @@ struct JnCtx {
 };
 static JnCtx s_c;
 static bool s_running = false;
+static bool s_restricted = false;   // K85SEC16: scripts downloaded from KStore may not run shell commands or write files
 static size_t s_mem = 0;
 
 bool k85_js_running(void) { return s_running; }
@@ -166,6 +167,7 @@ static int l_read(lua_State *L) {
     return 1;
 }
 static int jn_wr(lua_State *L, const char *mode) {
+    if (s_restricted) return luaL_error(L, "not allowed for downloaded scripts");
     JN_ABORT();
     const char *p = luaL_checkstring(L, 1);
     size_t len = 0;
@@ -189,6 +191,7 @@ static int l_exists(lua_State *L) {
     return 1;
 }
 static int l_sh(lua_State *L) {
+    if (s_restricted) return luaL_error(L, "not allowed for downloaded scripts");
     JN_ABORT();
     const char *cmd = luaL_checkstring(L, 1);
     static EXT_RAM_BSS_ATTR char res[1024];
@@ -347,6 +350,13 @@ static bool jn_run(const char *code, size_t len, const char *name, char *out, si
 
 bool k85_js_run_code(const char *code, char *out, size_t out_size, bool ui) {
     return jn_run(code, strlen(code), "=code", out, out_size, ui, true);
+}
+
+bool k85_js_run_file_restricted(const char *path, char *out, size_t out_size, bool ui) {
+    s_restricted = true;
+    bool ok = k85_js_run_file(path, out, out_size, ui);
+    s_restricted = false;
+    return ok;
 }
 
 bool k85_js_run_file(const char *path, char *out, size_t out_size, bool ui) {

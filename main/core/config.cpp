@@ -19,16 +19,18 @@
 static const char *TAG = "k85_cfg";
 
 // ============================ LittleFS ============================
+static bool s_fs_fixable = false;   // K85FS1: mount failed with ESP_FAIL (damaged filesystem), formatting may help
 bool k85_fs_init(void) {
     esp_vfs_littlefs_conf_t conf = {
         .base_path = K85_LITTLEFS_BASE_PATH,
         .partition_label = K85_LITTLEFS_PART_LABEL,
-        .format_if_mount_failed = true,
+        .format_if_mount_failed = false,   // K85FS1: never format silently, the boot screen asks first
         .dont_mount = false,
     };
     esp_err_t err = esp_vfs_littlefs_register(&conf);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LittleFS mount failed: %s", esp_err_to_name(err));
+        s_fs_fixable = (err == ESP_FAIL);
         return false;
     }
     if (!esp_littlefs_mounted(K85_LITTLEFS_PART_LABEL)) {
@@ -40,6 +42,12 @@ bool k85_fs_init(void) {
         ESP_LOGI(TAG, "LittleFS OK, used=%uB / total=%uB", (unsigned)used, (unsigned)total);
     }
     return true;
+}
+
+bool k85_fs_can_format(void) { return s_fs_fixable; }
+bool k85_fs_format_and_mount(void) {
+    if (esp_littlefs_format(K85_LITTLEFS_PART_LABEL) != ESP_OK) return false;
+    return k85_fs_init();
 }
 
 bool k85_fs_info(size_t *total_bytes, size_t *used_bytes) {
@@ -252,6 +260,46 @@ static void decrypt_from_hex(const char *hex, char *out, size_t out_size) {
     memcpy(out, plain, plain_len);
     out[plain_len] = 0;
 }
+static bool s_plain_out = false;   // K85ENC2: true only while the backup export builds a JSON with plain secrets
+// K85ENC1: config secrets are stored as "enc1:" + hex(IV + AES-CBC). Plain values from old configs are still read and get encrypted on the next save.
+static void enc_field(const char *plain, char *out, size_t out_size) {
+    out[0] = 0;
+    if (!plain || !plain[0]) return;
+    if (s_plain_out || strlen(plain) > 63 || out_size < 5 + 193) { snprintf(out, out_size, "%s", plain); return; }   // too long for the cipher: keep as is, never truncate
+    char hex[200];
+    encrypt_to_hex(plain, hex, sizeof(hex));
+    if (!hex[0]) { snprintf(out, out_size, "%s", plain); return; }
+    snprintf(out, out_size, "enc1:%s", hex);
+}
+
+static void dec_field(char *dst, size_t dst_sz, const char *src) {
+    if (!src) return;
+    if (strncmp(src, "enc1:", 5) == 0) {
+        char tmp[96];
+        decrypt_from_hex(src + 5, tmp, sizeof(tmp));
+        snprintf(dst, dst_sz, "%s", tmp);
+        memset(tmp, 0, sizeof(tmp));
+        return;
+    }
+    snprintf(dst, dst_sz, "%s", src);
+}
+static bool s_plain_in = false;   // K85FS1: true while importing a backup with plain secrets
+// K85FS1: WiFi passwords are stored as hex(IV + AES-CBC) without a label (same as 9.3); read them back instead of keeping the cipher text
+static void dec_wifi(char *dst, size_t dst_sz, const char *src) {
+    if (!src) return;
+    if (!s_plain_in && strncmp(src, "enc1:", 5) != 0) {
+        size_t n = strlen(src);
+        bool hex = n >= 64 && n % 2 == 0;
+        for (size_t i = 0; hex && i < n; i++) { char ch = src[i]; if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F'))) hex = false; }
+        if (hex) {
+            char tmp[96];
+            decrypt_from_hex(src, tmp, sizeof(tmp));
+            if (tmp[0]) { snprintf(dst, dst_sz, "%s", tmp); memset(tmp, 0, sizeof(tmp)); return; }
+        }
+    }
+    dec_field(dst, dst_sz, src);
+}
+
 static void set_str(char *dst, size_t dst_sz, const char *src) {
     if (src) snprintf(dst, dst_sz, "%s", src);
 }
@@ -323,8 +371,8 @@ static cJSON *cfg_to_json(const k85_config_t *c) {
 
     cJSON *w = cJSON_CreateObject();
     cJSON_AddStringToObject(w, "ssid", c->wifi_ssid);
-    char wifi_password_enc[192];
-    encrypt_to_hex(c->wifi_password, wifi_password_enc, sizeof(wifi_password_enc));
+    char wifi_password_enc[224];
+    if (s_plain_out) snprintf(wifi_password_enc, sizeof(wifi_password_enc), "%s", c->wifi_password); else encrypt_to_hex(c->wifi_password, wifi_password_enc, sizeof(wifi_password_enc));
     cJSON_AddStringToObject(w, "password", wifi_password_enc);
     cJSON_AddBoolToObject(w, "saved", c->wifi_saved);
     cJSON_AddItemToObject(root, "wifi", w);
@@ -333,8 +381,8 @@ static cJSON *cfg_to_json(const k85_config_t *c) {
     for (int i = 0; i < c->wifi_networks_count && i < K85_MAX_WIFI_NETWORKS; i++) {
         cJSON *el = cJSON_CreateObject();
         cJSON_AddStringToObject(el, "ssid", c->wifi_networks[i].ssid);
-        char net_pass_enc[192];
-        encrypt_to_hex(c->wifi_networks[i].password, net_pass_enc, sizeof(net_pass_enc));
+        char net_pass_enc[224];
+        if (s_plain_out) snprintf(net_pass_enc, sizeof(net_pass_enc), "%s", c->wifi_networks[i].password); else encrypt_to_hex(c->wifi_networks[i].password, net_pass_enc, sizeof(net_pass_enc));
         cJSON_AddStringToObject(el, "password", net_pass_enc);
         cJSON_AddItemToArray(nets, el);
     }
@@ -361,7 +409,7 @@ static cJSON *cfg_to_json(const k85_config_t *c) {
     for (int i = 0; i < c->totp_entries_count; i++) {
         cJSON *tel = cJSON_CreateObject();
         cJSON_AddStringToObject(tel, "name", c->totp_entries[i].name);
-        cJSON_AddStringToObject(tel, "secret_base32", c->totp_entries[i].secret_base32);
+        char sec_enc[256]; enc_field(c->totp_entries[i].secret_base32, sec_enc, sizeof(sec_enc)); cJSON_AddStringToObject(tel, "secret_base32", sec_enc);
         cJSON_AddItemToArray(totps, tel);
     }
     cJSON_AddItemToObject(root, "totp_entries", totps);
@@ -385,10 +433,11 @@ static cJSON *cfg_to_json(const k85_config_t *c) {
     cJSON_AddStringToObject(root, "mqtt_broker_uri", c->mqtt_broker_uri);
     cJSON_AddStringToObject(root, "mqtt_client_id", c->mqtt_client_id);
     cJSON_AddStringToObject(root, "mqtt_username", c->mqtt_username);
-    cJSON_AddStringToObject(root, "mqtt_password", c->mqtt_password);
+    char mqtt_enc[256]; enc_field(c->mqtt_password, mqtt_enc, sizeof(mqtt_enc)); cJSON_AddStringToObject(root, "mqtt_password", mqtt_enc);
     cJSON_AddNumberToObject(root, "font_idx", c->font_idx);
 
     cJSON_AddBoolToObject(root, "ssh_enabled", c->ssh_enabled);
+    if (s_plain_out) cJSON_AddBoolToObject(root, "secrets_plain", true);
     cJSON_AddStringToObject(root, "ssh_username", c->ssh_username);
     cJSON_AddStringToObject(root, "ssh_password_hash", c->ssh_password_hash);
     cJSON_AddBoolToObject(root, "setup_completed", c->setup_completed);
@@ -477,7 +526,7 @@ static void cfg_from_json(cJSON *root, k85_config_t *out) {
         cJSON *ssid = cJSON_GetObjectItemCaseSensitive(w, "ssid");
         if (ssid && cJSON_IsString(ssid)) set_str(out->wifi_ssid, sizeof(out->wifi_ssid), ssid->valuestring);
         cJSON *pass = cJSON_GetObjectItemCaseSensitive(w, "password");
-        if (pass && cJSON_IsString(pass)) set_str(out->wifi_password, sizeof(out->wifi_password), pass->valuestring);
+        if (pass && cJSON_IsString(pass)) dec_wifi(out->wifi_password, sizeof(out->wifi_password), pass->valuestring);
         cJSON *saved = cJSON_GetObjectItemCaseSensitive(w, "saved");
         if (saved) out->wifi_saved = cJSON_IsTrue(saved);
     }
@@ -494,7 +543,7 @@ static void cfg_from_json(cJSON *root, k85_config_t *out) {
             k85_wifi_net_t *net = &out->wifi_networks[out->wifi_networks_count];
             set_str(net->ssid, sizeof(net->ssid), s->valuestring);
             cJSON *p = cJSON_GetObjectItemCaseSensitive(el, "password");
-            set_str(net->password, sizeof(net->password), (p && cJSON_IsString(p)) ? p->valuestring : "");
+            dec_wifi(net->password, sizeof(net->password), (p && cJSON_IsString(p)) ? p->valuestring : "");
             out->wifi_networks_count++;
         }
     }
@@ -531,7 +580,7 @@ static void cfg_from_json(cJSON *root, k85_config_t *out) {
                 cJSON *nm = cJSON_GetObjectItemCaseSensitive(tel, "name");
                 cJSON *sc = cJSON_GetObjectItemCaseSensitive(tel, "secret_base32");
                 if (nm && cJSON_IsString(nm)) snprintf(out->totp_entries[i].name, sizeof(out->totp_entries[i].name), "%s", nm->valuestring);
-                if (sc && cJSON_IsString(sc)) snprintf(out->totp_entries[i].secret_base32, sizeof(out->totp_entries[i].secret_base32), "%s", sc->valuestring);
+                if (sc && cJSON_IsString(sc)) dec_field(out->totp_entries[i].secret_base32, sizeof(out->totp_entries[i].secret_base32), sc->valuestring);
             }
             out->totp_entries_count = n;
     {
@@ -576,7 +625,7 @@ static void cfg_from_json(cJSON *root, k85_config_t *out) {
     { cJSON *_m = cJSON_GetObjectItemCaseSensitive(root, "mqtt_broker_uri"); if (_m && cJSON_IsString(_m)) snprintf(out->mqtt_broker_uri, sizeof(out->mqtt_broker_uri), "%s", _m->valuestring); }
     { cJSON *_m = cJSON_GetObjectItemCaseSensitive(root, "mqtt_client_id"); if (_m && cJSON_IsString(_m)) snprintf(out->mqtt_client_id, sizeof(out->mqtt_client_id), "%s", _m->valuestring); }
     { cJSON *_m = cJSON_GetObjectItemCaseSensitive(root, "mqtt_username"); if (_m && cJSON_IsString(_m)) snprintf(out->mqtt_username, sizeof(out->mqtt_username), "%s", _m->valuestring); }
-    { cJSON *_m = cJSON_GetObjectItemCaseSensitive(root, "mqtt_password"); if (_m && cJSON_IsString(_m)) snprintf(out->mqtt_password, sizeof(out->mqtt_password), "%s", _m->valuestring); }
+    { cJSON *_m = cJSON_GetObjectItemCaseSensitive(root, "mqtt_password"); if (_m && cJSON_IsString(_m)) dec_field(out->mqtt_password, sizeof(out->mqtt_password), _m->valuestring); }
     { cJSON *_f = cJSON_GetObjectItemCaseSensitive(root, "font_idx"); if (_f) out->font_idx = _f->valueint; }
         }
     }
@@ -646,7 +695,11 @@ bool k85_config_load(void) {
     return true;
 }
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+static SemaphoreHandle_t k85_cfg_save_mtx(void) { static StaticSemaphore_t k85_b; static SemaphoreHandle_t k85_m = xSemaphoreCreateMutexStatic(&k85_b); return k85_m; }   // K85SEC15: the UI, the web terminal, cron and "at" save from different tasks and shared one .tmp file
 bool k85_config_save(void) {
+    struct K85CfgSaveLock { K85CfgSaveLock() { xSemaphoreTake(k85_cfg_save_mtx(), portMAX_DELAY); } ~K85CfgSaveLock() { xSemaphoreGive(k85_cfg_save_mtx()); } } k85_save_lock;
     cJSON *root = cfg_to_json(&g_config);
     if (!root) return false;
     char *txt = cJSON_PrintUnformatted(root);
@@ -667,6 +720,43 @@ bool k85_config_save(void) {
     return ok;
 }
 
+// K85ENC2: backup export (secrets in plain text, the backup file itself is encrypted with the user's password) and import (secrets get re-encrypted with this device's key on save)
+char *k85_config_export_plain(size_t *len) {
+    xSemaphoreTake(k85_cfg_save_mtx(), portMAX_DELAY);
+    s_plain_out = true;
+    cJSON *root = cfg_to_json(&g_config);
+    s_plain_out = false;
+    xSemaphoreGive(k85_cfg_save_mtx());
+    if (!root) return nullptr;
+    char *txt = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!txt) return nullptr;
+    size_t n = strlen(txt);
+    char *out = (char *)malloc(n + 1);
+    if (out) { memcpy(out, txt, n + 1); if (len) *len = n; }
+    memset(txt, 0, n);
+    cJSON_free(txt);
+    return out;
+}
+
+bool k85_config_import_text(const char *txt) {
+    if (!txt) return false;
+    cJSON *root = cJSON_Parse(txt);
+    if (!root || !cJSON_IsObject(root)) { if (root) cJSON_Delete(root); return false; }
+    k85_config_t *tmp = (k85_config_t *)malloc(sizeof(k85_config_t));
+    if (!tmp) { cJSON_Delete(root); return false; }
+    k85_config_defaults(tmp);
+    cJSON *defaults = cfg_to_json(tmp);
+    if (defaults) { deep_merge(root, defaults); cJSON_Delete(defaults); }
+    s_plain_in = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "secrets_plain"));
+    cfg_from_json(root, tmp);
+    s_plain_in = false;
+    cJSON_Delete(root);
+    memcpy(&g_config, tmp, sizeof(g_config));
+    memset(tmp, 0, sizeof(*tmp));
+    free(tmp);
+    return k85_config_save();
+}
 // ============================ high scores ============================
 int k85_get_high_score(const char *game) {
     if (!strcmp(game, "2048"))    return g_config.high_scores.game_2048;

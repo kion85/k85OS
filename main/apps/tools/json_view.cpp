@@ -4,6 +4,7 @@
 #include "json_view.h"
 #include "json_interpreter.h"
 #include "fs_guard.h"
+#include "config.h"   // k85_fs_info
 #include "clipboard.h"
 #include "common.h"
 #include "list_menu.h"
@@ -704,6 +705,10 @@ static void jv_save_pretty(const JDoc &d, int dr, const char *title, const char 
     size_t pn = 0;
     char *s = jv_print(d, dr, true, &pn);
     if (!s) { jv_msg("Out of memory"); return; }
+        if (!strncmp(out, "/littlefs/", 10)) {   // K85SEC13: a formatted copy must never fill LittleFS
+        size_t k85_ft = 0, k85_fu = 0;
+        if (!k85_fs_info(&k85_ft, &k85_fu) || k85_ft <= k85_fu || pn + 98304 > k85_ft - k85_fu) { free(s); jv_msg("No free space"); return; }
+    }
     FILE *f = fopen(out, "wb");
     bool ok = f && fwrite(s, 1, pn, f) == pn;
     if (f && fclose(f) != 0) ok = false;
