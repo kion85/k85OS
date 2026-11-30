@@ -49,6 +49,7 @@ static void run_clock_face(void) {
     uint32_t elapsed_ms = 500;
     int k85_cx = 4, k85_cy = scr_h - 44; uint32_t k85_bt = 0; bool k85_bl = false;   // K85FUN1: capybara
     k85_draw_capybara(k85_cx, k85_cy, false);
+    int k85_ht = 0; bool k85_slp = false; uint32_t k85_st = 5000;
 
     while (true) {
         k85_input_update();
@@ -75,7 +76,23 @@ static void run_clock_face(void) {
         vTaskDelay(pdMS_TO_TICKS(50));
         elapsed_ms += 50;
         k85_bt += 50;
-        if ((!k85_bl && k85_bt >= 3800) || (k85_bl && k85_bt >= 150)) { k85_bl = !k85_bl; k85_bt = 0; M5.Display.fillRect(k85_cx, k85_cy, 56, 42, bg); k85_draw_capybara(k85_cx, k85_cy, k85_bl); }
+        k85_st += 50;
+        if (k85_st >= 5000) {
+            k85_st = 0;
+            time_t k85_n = time(nullptr);
+            struct tm k85_tm;
+            localtime_r(&k85_n, &k85_tm);
+            bool k85_s = k85_is_ntp_synced() && (k85_tm.tm_hour >= 23 || k85_tm.tm_hour < 7);
+            if (k85_s != k85_slp) {
+                k85_slp = k85_s; k85_bl = k85_s; k85_bt = 0;
+                M5.Display.fillRect(k85_cx, k85_cy - 14, 70, 56, bg);
+                k85_draw_capybara(k85_cx, k85_cy, k85_bl);
+                if (k85_slp) { M5.Display.setTextSize(1); M5.Display.setTextColor(0x888888, bg); M5.Display.setCursor(k85_cx + 34, k85_cy - 8); M5.Display.print("z z"); }
+            }
+        }
+        if (k85_btn_a_pressed() && !k85_slp) { k85_ht = 900; k85_play_tone(988, 70); k85_draw_heart(k85_cx + 34, k85_cy - 12, 0xFF4060); }
+        if (k85_ht > 0) { k85_ht -= 50; if (k85_ht <= 0) M5.Display.fillRect(k85_cx + 30, k85_cy - 16, 20, 16, bg); }
+        if (!k85_slp && ((!k85_bl && k85_bt >= 3800) || (k85_bl && k85_bt >= 150))) { k85_bl = !k85_bl; k85_bt = 0; M5.Display.fillRect(k85_cx, k85_cy, 56, 42, bg); k85_draw_capybara(k85_cx, k85_cy, k85_bl); }
     }
 }
 

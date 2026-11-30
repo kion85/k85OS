@@ -257,12 +257,12 @@ static void run_firmware_category(void) {
 }
 
 void k85_run_package_manager(void) {
-    static const char *items[] = { "Games", "Themes", "Firmware", "Back" };
+    static const char *items[] = { "Themes", "Firmware", "Back" };   // K85PM1: Games was always empty, JSON games come from KStore
     while (true) {
-        int idx = k85_run_list_menu("PACKAGE MANAGER", items, 4, nullptr);
-        if (idx < 0 || idx == 3) return;
-        if (idx == 0) run_games_category();
-        else if (idx == 1) run_themes_category();
-        else if (idx == 2) run_firmware_category();
+        int idx = k85_run_list_menu("PACKAGE MANAGER", items, 3, nullptr);
+        if (idx < 0 || idx == 2) return;
+        if (idx == 0) run_themes_category();
+        else if (idx == 1) run_firmware_category();
+        
     }
 }

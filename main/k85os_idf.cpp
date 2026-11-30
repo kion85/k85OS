@@ -175,6 +175,10 @@ extern "C" void app_main(void) {
         { int sc_ = k85_scroll_take(); if (sc_ != 0) { k85_wake_screen(); int n_ = sc_ > 6 ? 6 : (sc_ < -6 ? -6 : sc_); for (int i_ = 0; i_ < (n_ < 0 ? -n_ : n_); i_++) { if (n_ > 0) k85_menu_next(); else k85_menu_prev(); } continue; } } // K85PT2
 
         int64_t now_sb_us = esp_timer_get_time();
+        { static int64_t lb_next = 0; static int lb_lvl = 100;   // K85LB1: low battery beep (15% and 5%), only when not charging and not muted
+          if (now_sb_us >= lb_next) { lb_next = now_sb_us + 30000000; int b = k85_get_battery(); bool chg = ((int)M5.Power.isCharging() == 1);
+            if (chg || b > 20) lb_lvl = 100;
+            else if (b >= 0 && !g_config.sound_muted) { int lvl = b <= 5 ? 5 : (b <= 15 ? 15 : 100); if (lvl < lb_lvl) { k85_play_tone(440, 150); vTaskDelay(pdMS_TO_TICKS(220)); k85_play_tone(330, 250); } lb_lvl = lvl; } } }
         if (!g_config.desktop_mode && now_sb_us - last_sb_refresh_us > 1000000) { // раз в секунду
             k85_status_bar_draw();
             last_sb_refresh_us = now_sb_us;
