@@ -71,3 +71,8 @@ sdkconfig.keep
 
 *.aud2bak
 *.aud3bak
+
+*.pet1bak
+*.lb1bak
+
+*.pm1bak

@@ -66,7 +66,7 @@ static const char *const kBuiltins[] = {
     "wifi-on", "wifi-off", "brightness", "volume", "panic-test", "reboot", "exit",
     "echo", "set", "alias", "unalias", "sleep", "sh", "cron", "ftp", "ftppass",
     "grep", "head", "tail", "wc", "cp", "mv", "rm", "mkdir", "touch", "date", "df", "du",
-    "hostname", "ifconfig", "nslookup", "wget", "curl", "watch", "neofetch", "at", "tar", "scrprobe", "scrshot", "lua", "headless",
+    "hostname", "ifconfig", "nslookup", "wget", "curl", "watch", "neofetch", "kfetch", "at", "tar", "scrprobe", "scrshot", "lua", "headless",
 };
 
 static bool is_builtin(const char *name) {

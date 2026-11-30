@@ -25,6 +25,12 @@ static inline void k85_draw_capybara(int ox, int oy, bool blink) {
     d.fillRect(ox + 14, oy + 5, 2, 3, 0x3CB043);
 }
 
+static inline void k85_draw_heart(int x, int y, uint32_t col) {
+    auto &d = M5.Display;
+    d.fillCircle(x + 3, y + 3, 3, col);
+    d.fillCircle(x + 9, y + 3, 3, col);
+    d.fillTriangle(x, y + 5, x + 12, y + 5, x + 6, y + 12, col);
+}
 struct K85JNote { uint16_t f, d; };
 
 static inline void k85_jingle_task(void *) {

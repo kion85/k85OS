@@ -62,7 +62,7 @@ const char *k85_le_history_get(int idx) {
 // ---------- completion ----------
 static const char *const kCommands[] = {
     "alias", "at", "battery", "brightness", "cat", "cp", "cron", "curl", "date", "df", "du", "echo", "exit",
-    "free", "ftp", "ftppass", "grep", "head", "help", "hostname", "htop", "ifconfig", "imu", "info", "ls",
+    "free", "ftp", "ftppass", "grep", "head", "help", "hostname", "htop", "ifconfig", "imu", "info", "kfetch", "ls",
     "mkdir", "mv", "neofetch", "nslookup", "ps", "reboot", "rm", "scrprobe", "scrshot", "set", "sh", "sleep",
     "tail", "tar", "touch", "unalias", "uptime", "volume", "watch", "wc", "wget", "wifi", "wifi-off", "wifi-on",
 };

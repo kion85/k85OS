@@ -21,7 +21,7 @@
 #include <cstring>
 #include <cmath>
 
-#define K85_FW_VERSION "9.5"
+#define K85_FW_VERSION "9.6"
 #define K85_BOOT_DURATION_MS 4000
 #define K85_BOOT_MENU_TIMEOUT_MS 3000
 
