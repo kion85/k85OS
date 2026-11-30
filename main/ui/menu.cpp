@@ -44,7 +44,7 @@
 
 static const char *const K85_MENU_ITEMS[] = {
     "Low tone", "High tone", "Both tones", "Cube", "Colors",
-    "Clock", "WiFi", "Browser", "KStore", "Messenger", "Notes", "Apps", "Tools", "Games", "Linux", "Interpreter", "Lua", "Settings", "System info", "Logs", "Notifications",
+    "Clock", "WiFi", "Browser", "KStore", "Messenger", "Notes", "Apps", "Tools", "Games", "Capy", "Interpreter", "Lua", "Settings", "System info", "Logs", "Notifications",
 };
 #define K85_MENU_ITEM_COUNT (int)(sizeof(K85_MENU_ITEMS) / sizeof(K85_MENU_ITEMS[0]))
 
@@ -138,14 +138,13 @@ static void draw_menu_icon(int cx, int cy, int r, const char *name, uint32_t col
         d.drawEllipse(cx, cy, r / 2, r, col);
         d.drawFastHLine(cx - r, cy, r * 2, col);
         d.drawFastVLine(cx, cy - r, r * 2, col);
-    } else if (!strcmp(name, "Linux")) {  // K85LNX
-        M5.Display.drawEllipse(cx, cy + r / 4, r / 2 + 2, r * 3 / 4, col);        // body
-        M5.Display.drawCircle(cx, cy - r / 2, r / 3 + 1, col);                    // head
-        M5.Display.fillCircle(cx - r / 8 - 1, cy - r / 2 - 1, 1, col);            // eyes
-        M5.Display.fillCircle(cx + r / 8 + 1, cy - r / 2 - 1, 1, col);
-        M5.Display.fillTriangle(cx - 2, cy - r / 2 + 3, cx + 2, cy - r / 2 + 3, cx, cy - r / 2 + 6, col);  // beak
-        M5.Display.drawLine(cx - r / 3, cy + r, cx - r / 6, cy + r, col);         // feet
-        M5.Display.drawLine(cx + r / 6, cy + r, cx + r / 3, cy + r, col);
+    } else if (!strcmp(name, "Capy")) {  // K85LNX
+        M5.Display.drawEllipse(cx + r / 6, cy + r / 8, r * 2 / 3, r / 2, col);           // body
+        M5.Display.drawRoundRect(cx - r, cy - r / 4, r / 2 + 2, r / 2, 3, col);          // blunt head
+        M5.Display.fillCircle(cx - r / 2 - 1, cy - r / 8, 1, col);                       // eye
+        M5.Display.fillRect(cx - r / 4, cy + r / 2, 2, r / 3, col);                      // legs
+        M5.Display.fillRect(cx + r / 2, cy + r / 2, 2, r / 3, col);
+        M5.Display.fillCircle(cx - r * 3 / 4, cy - r / 3, 2, col);                       // yuzu on the head
     } else if (!strcmp(name, "Messenger")) {  // K85MSG1
         d.drawRoundRect(cx - r, cy - r + 2, r * 2, r + r / 2, 3, col);
         d.fillTriangle(cx - r / 2, cy + r / 2 + 2, cx - r / 4, cy + r / 2 + 2, cx - r / 2 - 2, cy + r, col);
@@ -626,7 +625,7 @@ static void run_action(int index) {
         k85_run_games_menu();
     } else if (!strcmp(item, "Colors")) {
         run_colors();
-    } else if (!strcmp(item, "Linux")) {  // K85LNX
+    } else if (!strcmp(item, "Capy")) {  // K85LNX
         k85_run_linux_menu();
     } else if (!strcmp(item, "Tools")) {
         k85_run_tools_menu();

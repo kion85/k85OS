@@ -14,6 +14,7 @@
 #include "core/power.h"
 #include "core/battery.h"
 #include "core/sound.h"
+#include "core/k85_fun.h"
 #include "core/log.h"
 #include "core/rtc_ntp.h"
 #include "core/device.h"
@@ -148,6 +149,7 @@ extern "C" void app_main(void) {
 
     esp_ota_mark_app_valid_cancel_rollback(); // подтверждаем, что текущая (в т.ч. только что установленная OTA) прошивка рабочая — иначе следующая перезагрузка без этой отметки откатит бутлоадер на прошлый слот
 
+    k85_boot_jingle_start();
     k85_show_boot_screen();
 
     if (g_config.ota_bg_check_enabled) {

@@ -526,6 +526,59 @@ setInterval(refreshStatus, 2000);
 </script>
 </body></html>)HTML";
 
+// K85RW1: the radio page asks for a code (shown on the device screen), then keeps a session cookie
+#include "esp_random.h"
+#include <strings.h>
+static char s_rw_key[8];
+static char s_rw_session[33];
+static int s_rw_fail = 0;
+static int64_t s_rw_lock_us = 0;
+static void rw_new_key(void) {
+    static const char cs[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    for (int i = 0; i < 6; i++) s_rw_key[i] = cs[esp_random() % (sizeof(cs) - 1)];
+    s_rw_key[6] = 0;
+    s_rw_session[0] = 0; s_rw_fail = 0; s_rw_lock_us = 0;
+}
+static bool rw_streq(const char *a, const char *b) {
+    size_t la = strlen(a), lb = strlen(b);
+    unsigned char d = (unsigned char)(la != lb);
+    for (size_t i = 0; i < lb; i++) d |= (unsigned char)((unsigned char)a[i < la ? i : 0] ^ (unsigned char)b[i]);
+    return lb > 0 && d == 0;
+}
+static bool rw_session_ok(const char *req, long hend) {
+    if (!s_rw_session[0]) return false;
+    const char *p = nullptr;
+    for (const char *h = req; h + 6 < req + hend; h++) if (h[0] == 'k' && !strncmp(h, "k85rw=", 6)) { p = h + 6; break; }
+    if (!p) return false;
+    char c[40] = {0};
+    size_t n = 0;
+    while (p + n < req + hend && p[n] != ';' && p[n] != '\r' && p[n] != '\n' && n < sizeof(c) - 1) { c[n] = p[n]; n++; }
+    return rw_streq(c, s_rw_session);
+}
+static const char *K85_RW_LOGIN = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name=viewport content='width=device-width,initial-scale=1'><title>k85OS Radio</title><style>body{background:#111;color:#0f0;font-family:monospace;padding:20px;max-width:400px;margin:auto}h1{color:#0ff}input,button{font-size:16px;margin-top:10px;padding:6px}input{background:#000;color:#0f0;border:1px solid #0ff;width:100%}button{background:#0ff;color:#000;border:none;padding:8px 16px;cursor:pointer}</style></head><body><h1>k85OS Radio</h1><p>Enter the code shown on the device screen.</p><form method=POST action=/login><input type=text name=key placeholder='code' autofocus><br><button type=submit>Enter</button></form></body></html>";
+static void rw_login(int fd, char *req, long req_len, long hend) {
+    int64_t now = esp_timer_get_time();
+    if (now < s_rw_lock_us) { send_http(fd, "401 Unauthorized", "text/html", K85_RW_LOGIN); return; }
+    long want = -1;
+    for (const char *h = req; h < req + hend; h++) if ((h[0] | 32) == 'c' && strncasecmp(h, "content-length:", 15) == 0) { want = strtol(h + 15, nullptr, 10); break; }
+    while (want > 0 && req_len - (hend + 4) < want && req_len < 2047) { int r = recv(fd, req + req_len, 2047 - req_len, 0); if (r <= 0) break; req_len += r; req[req_len] = 0; }
+    char key[16] = {0};
+    get_param(req + hend + 4, "key", key, sizeof(key));
+    if (rw_streq(key, s_rw_key)) {
+        s_rw_fail = 0;
+        unsigned char r[16];
+        esp_fill_random(r, sizeof(r));
+        for (int i = 0; i < 16; i++) snprintf(s_rw_session + i * 2, 3, "%02x", r[i]);
+        char hd[200];
+        snprintf(hd, sizeof(hd), "HTTP/1.1 302 Found\r\nSet-Cookie: k85rw=%s; Path=/; HttpOnly; SameSite=Strict\r\nLocation: /\r\nConnection: close\r\n\r\n", s_rw_session);
+        send(fd, hd, strlen(hd), 0);
+        return;
+    }
+    s_rw_fail++;
+    int sh = s_rw_fail > 5 ? 5 : s_rw_fail - 1;
+    s_rw_lock_us = now + (int64_t)(1 << sh) * 1000000;
+    send_http(fd, "401 Unauthorized", "text/html", K85_RW_LOGIN);
+}
 static void handle_connection(int conn_fd) {
     static EXT_RAM_BSS_ATTR char req_buf[2048];
     long req_len = 0;
@@ -556,6 +609,8 @@ static void handle_connection(int conn_fd) {
         snprintf(path, sizeof(path), "%s", path_full);
     }
 
+    if (!strcmp(method, "POST") && !strcmp(path, "/login")) { rw_login(conn_fd, req_buf, req_len, headers_end); return; }
+    if (!rw_session_ok(req_buf, headers_end)) { send_http(conn_fd, "401 Unauthorized", "text/html", K85_RW_LOGIN); return; }
     if (!strcmp(path, "/")) {
         send_http(conn_fd, "200 OK", "text/html", K85_WR_PAGE);
     } else if (!strcmp(path, "/api/status")) {
@@ -737,14 +792,15 @@ void k85_run_web_radio(void) {
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_ANY);
     addr.sin_port = htons(80);
+    rw_new_key();
     bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr));
     listen(listen_fd, 2);
 
     char msg[128];
     if (use_own_ap) {
-        snprintf(msg, sizeof(msg), "Own AP mode\nIP: %s\nOpen browser to above IP\nA+B=stop", ip_str);
+        snprintf(msg, sizeof(msg), "Own AP mode\nIP: %s\nCode: %s\nA+B=stop", ip_str, s_rw_key);
     } else {
-        snprintf(msg, sizeof(msg), "Home network mode\nIP: %s\nOpen from same WiFi\nA+B=stop", ip_str);
+        snprintf(msg, sizeof(msg), "Home network mode\nIP: %s\nCode: %s\nA+B=stop", ip_str, s_rw_key);
     }
     k85_show_message(msg);
 

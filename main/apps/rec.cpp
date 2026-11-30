@@ -178,7 +178,7 @@ static bool rec_flash(const RecFile &f) {
     }
 
     char t1[48];
-    snprintf(t1, sizeof(t1), "Flash to %.8s (%uK)", dst->label, (unsigned)(f.size / 1024));
+    snprintf(t1, sizeof(t1), "UNSIGNED: flash %.8s %uK", dst->label, (unsigned)(f.size / 1024));
     const char *items[2] = { t1, "Cancel" };
     const char *keys[2] = { nullptr, nullptr };
     int c = k85_run_list_menu(base_name(f.path), items, 2, keys);
