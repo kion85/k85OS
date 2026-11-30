@@ -55,3 +55,19 @@ sdkconfig.sizebak
 
 build_full.txt
 sdkconfig.keep
+
+*.capy1bak
+*.kf1bak
+
+*.kf2bak
+
+*.ks5bak
+
+*.fun1bak
+
+*.rt2bak
+
+*.rw1bak
+
+*.aud2bak
+*.aud3bak

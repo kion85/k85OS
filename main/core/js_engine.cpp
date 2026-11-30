@@ -48,6 +48,7 @@ struct JnCtx {
     M5Canvas *cv;
     int down, hit;
     int64_t t0;
+    char sn[32];
 };
 static JnCtx s_c;
 static bool s_running = false;
@@ -239,13 +240,58 @@ static int l_flip(lua_State *L) {
 static int l_btn(lua_State *L) { JN_ABORT(); lua_pushinteger(L, s_c.down); return 1; }                       // 1 = A held, 2 = B held
 static int l_hit(lua_State *L) { JN_ABORT(); lua_pushinteger(L, s_c.hit); s_c.hit = 0; return 1; }           // pressed since the last call
 
+// K85JS2: tilt() = accelerometer x, y in g (0, 0 when there is no IMU)
+static int l_tilt(lua_State *L) {
+    JN_ABORT();
+    float ax = 0, ay = 0, az = 0;
+    if (!M5.Imu.isEnabled() || !M5.Imu.getAccel(&ax, &ay, &az)) { ax = 0; ay = 0; }
+    lua_pushnumber(L, ax);
+    lua_pushnumber(L, ay);
+    return 2;
+}
+// K85JS2: save_num(n) / load_num(default): one number per script in /littlefs/scripts_save/<script name>.sav
+static bool jn_sav_path(char *out, size_t n) {
+    if (!s_c.sn[0]) return false;
+    snprintf(out, n, "/littlefs/scripts_save/%s.sav", s_c.sn);
+    return !k85_is_blocked_path(out);
+}
+static int l_save_num(lua_State *L) {
+    JN_ABORT();
+    double v = luaL_checknumber(L, 1);
+    char p[96];
+    if (!jn_sav_path(p, sizeof(p))) return luaL_error(L, "save_num: no script name");
+    mkdir("/littlefs/scripts_save", 0755);
+    FILE *f = fopen(p, "wb");
+    if (!f) { lua_pushboolean(L, 0); return 1; }
+    char b[32];
+    int n = snprintf(b, sizeof(b), "%.15g", v);
+    bool ok = n > 0 && fwrite(b, 1, (size_t)n, f) == (size_t)n;
+    if (fclose(f) != 0) ok = false;
+    lua_pushboolean(L, ok);
+    return 1;
+}
+static int l_load_num(lua_State *L) {
+    JN_ABORT();
+    double def = luaL_optnumber(L, 1, 0);
+    char p[96];
+    FILE *f = jn_sav_path(p, sizeof(p)) ? fopen(p, "rb") : nullptr;
+    if (!f) { lua_pushnumber(L, def); return 1; }
+    char b[32] = {0};
+    size_t r = fread(b, 1, sizeof(b) - 1, f);
+    fclose(f);
+    b[r] = 0;
+    char *e = nullptr;
+    double v = strtod(b, &e);
+    lua_pushnumber(L, (e != b) ? v : def);
+    return 1;
+}
 static const luaL_Reg k_fn[] = {
     {"print", l_print}, {"delay", l_delay}, {"millis", l_millis}, {"rand", l_rand}, {"rgb", l_rgb},
     {"read", l_read}, {"write", l_write}, {"append", l_append}, {"exists", l_exists}, {"sh", l_sh},
     {"tone", l_tone}, {"battery", l_battery}, {"ip", l_ip}, {"time", l_time},
     {"width", l_width}, {"height", l_height}, {"cls", l_cls}, {"pixel", l_pixel}, {"line", l_line},
     {"rect", l_rect}, {"frect", l_frect}, {"circle", l_circle}, {"fcircle", l_fcircle}, {"text", l_text},
-    {"flip", l_flip}, {"btn", l_btn}, {"hit", l_hit},
+    {"flip", l_flip}, {"btn", l_btn}, {"hit", l_hit}, {"tilt", l_tilt}, {"save_num", l_save_num}, {"load_num", l_load_num},
     {nullptr, nullptr}
 };
 struct JnConst { const char *n; long v; };
@@ -282,6 +328,8 @@ static bool jn_run(const char *code, size_t len, const char *name, char *out, si
     s_c.out = out;
     s_c.cap = out_size;
     s_c.t0 = esp_timer_get_time();
+    s_c.sn[0] = 0;
+    if (name && name[0] == '@') { size_t j = 0; for (const char *q = name + 1; *q && j < 27; q++) { char ch = *q; if (ch == '.') break; if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-') s_c.sn[j++] = ch; } s_c.sn[j] = 0; }
     s_mem = 0;
     if (out && out_size) out[0] = 0;
 

@@ -109,7 +109,7 @@ static const Tr k_dict[] = {
     {"Settings","Настройки"}, {"Tools","Инструменты"}, {"Games","Игры"}, {"Apps","Приложения"}, {"Clock","Часы"},
     {"Browser","Браузер"}, {"Messenger","Мессенджер"}, {"Interpreter","Интерпретатор"}, {"System info","О системе"},
     {"Logs","Журнал"}, {"Notifications","Уведомления"}, {"Low tone","Низкий тон"}, {"High tone","Высокий тон"},
-    {"Both tones","Оба тона"}, {"Cube","Куб"}, {"Colors","Цвета"}, {"WiFi","WiFi"}, {"Linux","Linux"},
+    {"Both tones","Оба тона"}, {"Cube","Куб"}, {"Colors","Цвета"}, {"WiFi","WiFi"}, {"Capy","Капи"},
     {"Status","Статус"}, {"Scan & connect","Поиск сети"}, {"Forget current","Забыть сеть"}, {"WiFi Manager","Менеджер WiFi"},
     {"Reboot","Перезагрузка"}, {"Refresh","Обновить"}, {"Free RAM","Свободная ОЗУ"}, {"Uptime","Время работы"},
     {"WiFi status","Статус WiFi"}, {"Command line","Командная строка"}, {"Run code line","Строка кода"},

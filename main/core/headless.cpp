@@ -874,7 +874,7 @@ static void h_ls(int fd, const char *q) {
         DIR *sd = opendir("/sd");
         if (sd) {
             closedir(sd);
-            if (cnt < 60) o += snprintf(js + o, sizeof(js) - o, "%s{\"k\":1,\"n\":\"sd\"}", cnt ? "," : "");
+            if (cnt < 60 && o + 40 < sizeof(js)) o += snprintf(js + o, sizeof(js) - o, "%s{\"k\":1,\"n\":\"sd\"}", cnt ? "," : "");
         }
     }
     o += snprintf(js + o, sizeof(js) - o, "]}");
@@ -944,6 +944,7 @@ static bool handle(int fd) {
     int len = 0;
     char *he = nullptr;
     while (len < (int)sizeof(req) - 1) {
+        if (esp_timer_get_time() - t0 > 3000000) return false;   // K85HL3: a client that trickles bytes must not freeze the one server thread
         int r = recv(fd, req + len, sizeof(req) - 1 - len, 0);
         if (r <= 0) return false;                 // closed by the browser, or it went silent
         len += r;

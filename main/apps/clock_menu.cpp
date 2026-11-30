@@ -9,6 +9,7 @@
 #include "rtc_ntp.h"
 #include "wifi.h"
 #include "list_menu.h"
+#include "k85_fun.h"
 
 #include "M5Unified.h"
 #include "freertos/FreeRTOS.h"
@@ -46,6 +47,8 @@ static void run_clock_face(void) {
     int scr_w = M5.Display.width();
     int scr_h = M5.Display.height();
     uint32_t elapsed_ms = 500;
+    int k85_cx = 4, k85_cy = scr_h - 44; uint32_t k85_bt = 0; bool k85_bl = false;   // K85FUN1: capybara
+    k85_draw_capybara(k85_cx, k85_cy, false);
 
     while (true) {
         k85_input_update();
@@ -71,6 +74,8 @@ static void run_clock_face(void) {
         }
         vTaskDelay(pdMS_TO_TICKS(50));
         elapsed_ms += 50;
+        k85_bt += 50;
+        if ((!k85_bl && k85_bt >= 3800) || (k85_bl && k85_bt >= 150)) { k85_bl = !k85_bl; k85_bt = 0; M5.Display.fillRect(k85_cx, k85_cy, 56, 42, bg); k85_draw_capybara(k85_cx, k85_cy, k85_bl); }
     }
 }
 

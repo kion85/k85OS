@@ -14,6 +14,10 @@
 #include "esp_random.h"
 #include "esp_heap_caps.h"
 #include "esp_flash.h"
+#include "esp_system.h"
+#include "esp_chip_info.h"
+#include "esp_ota_ops.h"
+#include "esp_wifi.h"
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -21,6 +25,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <ctime>
+#include <cstdarg>
 
 void k85_run_task_manager(void);   // apps/tools/task_manager.cpp  ("top")
 
@@ -32,107 +37,168 @@ static void wait_exit(void) {
     }
 }
 
-// ============================ neofetch ============================
-static void draw_tux(int ox, int oy) {
-    auto &d = M5.Display;
-    d.fillEllipse(ox + 20, oy + 30, 15, 17, 0x555555);            // body
-    d.fillEllipse(ox + 20, oy + 33, 9, 12, 0xFFFFFF);             // belly
-    d.fillCircle(ox + 20, oy + 13, 10, 0x555555);                 // head
-    d.fillCircle(ox + 16, oy + 11, 3, 0xFFFFFF);                  // eyes
-    d.fillCircle(ox + 24, oy + 11, 3, 0xFFFFFF);
-    d.fillCircle(ox + 16, oy + 11, 1, 0x000000);
-    d.fillCircle(ox + 24, oy + 11, 1, 0x000000);
-    d.fillTriangle(ox + 15, oy + 16, ox + 25, oy + 16, ox + 20, oy + 22, 0xFFC000);   // beak
-    d.fillEllipse(ox + 11, oy + 46, 7, 3, 0xFF8000);              // feet
-    d.fillEllipse(ox + 29, oy + 46, 7, 3, 0xFF8000);
+// ============================ kfetch ============================
+// K85KF1: kfetch = fastfetch for a microcontroller. Capybara on the left (or on top), hardware lines next to it.
+// B = next page, A = previous page, hold A+B = exit.
+struct KfLine { char k[10]; char v[44]; };
+#define KF_MAX 20
+static KfLine s_kf[KF_MAX];
+static int s_kf_n = 0;
+
+static void kf_add(const char *k, const char *fmt, ...) {
+    if (s_kf_n >= KF_MAX) return;
+    KfLine &l = s_kf[s_kf_n++];
+    snprintf(l.k, sizeof(l.k), "%s", k);
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(l.v, sizeof(l.v), fmt, ap);
+    va_end(ap);
 }
 
-static void draw_neofetch(void) {
+static void draw_capybara(int ox, int oy) {
     auto &d = M5.Display;
-    uint32_t bg = k85_get_bg(), fg = k85_get_fg(), accent = k85_get_accent();
-    int w = d.width();
-    bool wide = w >= 200;
-    d.fillScreen(bg);
-    int tx, ty;
-    if (wide) { draw_tux(6, 8); tx = 56; ty = 6; }
-    else      { draw_tux((w - 40) / 2, 4); tx = 6; ty = 56; }
-    d.setTextSize(1);
+    const uint32_t brown = 0xA9743F, light = 0xCFA066, dark = 0x5A3A1E;
+    d.drawFastHLine(ox, oy + 40, 54, 0x3CB043);                       // grass
+    d.fillEllipse(ox + 31, oy + 24, 19, 11, brown);                   // body
+    d.fillEllipse(ox + 31, oy + 30, 14, 5, light);                    // belly
+    d.fillRoundRect(ox + 16, oy + 31, 4, 9, 2, dark);                 // legs
+    d.fillRoundRect(ox + 23, oy + 31, 4, 9, 2, dark);
+    d.fillRoundRect(ox + 38, oy + 31, 4, 9, 2, dark);
+    d.fillRoundRect(ox + 45, oy + 31, 4, 9, 2, dark);
+    d.fillRoundRect(ox + 4, oy + 11, 22, 17, 7, brown);               // head with a blunt snout
+    d.fillEllipse(ox + 6, oy + 17, 2, 3, dark);                       // nose
+    d.fillCircle(ox + 15, oy + 16, 1, 0x000000);                      // eye
+    d.fillCircle(ox + 22, oy + 12, 3, brown);                         // ear
+    d.fillCircle(ox + 22, oy + 12, 1, dark);
+    d.fillCircle(ox + 14, oy + 9, 3, 0xFF9A1F);                       // yuzu on the head
+    d.fillRect(ox + 14, oy + 5, 2, 3, 0x3CB043);                      // leaf
+}
 
-    int y = ty;
-    auto kv = [&](const char *k, const char *v) {
-        d.setCursor(tx, y);
-        d.setTextColor(accent, bg);
-        d.print(k);
-        d.setTextColor(fg, bg);
-        d.print(v);
-        y += 10;
-    };
+static void kf_build(void) {
+    s_kf_n = 0;
+    esp_chip_info_t ci;
+    esp_chip_info(&ci);
+    const char *model = (ci.model == CHIP_ESP32S3) ? "ESP32-S3" : "ESP32";
 
-    char head[40];
-    snprintf(head, sizeof(head), "%.12s@k85os", k85_get_device_name());
-    d.setCursor(tx, y); d.setTextColor(accent, bg); d.print(head); y += 10;
-    d.setCursor(tx, y); d.setTextColor(fg, bg); d.print("---------------"); y += 10;
-
-    char v[48];
-    snprintf(v, sizeof(v), "k85OS v%s", K85_FW_VERSION);            kv("OS: ", v);
-    kv("Kernel: ", "FreeRTOS");
+    kf_add("OS", "k85OS v%s", K85_FW_VERSION);
+    kf_add("Kernel", "FreeRTOS");
+    kf_add("IDF", "%s", esp_get_idf_version());
 
     uint32_t sec = (uint32_t)(esp_timer_get_time() / 1000000);
-    if (sec >= 3600) snprintf(v, sizeof(v), "%uh %02um %02us", (unsigned)(sec / 3600), (unsigned)((sec / 60) % 60), (unsigned)(sec % 60));
-    else             snprintf(v, sizeof(v), "%um %02us", (unsigned)(sec / 60), (unsigned)(sec % 60));
-    kv("Uptime: ", v);
+    if (sec >= 3600) kf_add("Uptime", "%uh %02um %02us", (unsigned)(sec / 3600), (unsigned)((sec / 60) % 60), (unsigned)(sec % 60));
+    else             kf_add("Uptime", "%um %02us", (unsigned)(sec / 60), (unsigned)(sec % 60));
 
-    snprintf(v, sizeof(v), "ESP32-S3 %uMHz", (unsigned)esp_rom_get_cpu_ticks_per_us());
-    kv("CPU: ", v);
+    kf_add("CPU", "%s %dc @%uMHz", model, (int)ci.cores, (unsigned)esp_rom_get_cpu_ticks_per_us());
+    kf_add("Chip", "r%u.%u %s%s", (unsigned)(ci.revision / 100), (unsigned)(ci.revision % 100),
+           (ci.features & CHIP_FEATURE_WIFI_BGN) ? "WiFi " : "", (ci.features & CHIP_FEATURE_BLE) ? "BLE" : "");
 
     size_t it = heap_caps_get_total_size(MALLOC_CAP_INTERNAL), ifr = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-    snprintf(v, sizeof(v), "%uK/%uK", (unsigned)((it - ifr) / 1024), (unsigned)(it / 1024));
-    kv("RAM: ", v);
-
+    kf_add("RAM", "%uK/%uK", (unsigned)((it - ifr) / 1024), (unsigned)(it / 1024));
     size_t pt = heap_caps_get_total_size(MALLOC_CAP_SPIRAM), pf = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-    if (pt) snprintf(v, sizeof(v), "%uK/%uK", (unsigned)((pt - pf) / 1024), (unsigned)(pt / 1024));
-    else    snprintf(v, sizeof(v), "none");
-    kv("PSRAM: ", v);
+    if (pt) kf_add("PSRAM", "%uK/%uK", (unsigned)((pt - pf) / 1024), (unsigned)(pt / 1024));
+    else    kf_add("PSRAM", "none");
 
     uint32_t flash = 0;
     esp_flash_get_physical_size(nullptr, &flash);
-    snprintf(v, sizeof(v), "%u MB", (unsigned)(flash / (1024 * 1024)));
-    kv("Flash: ", v);
+    kf_add("Flash", "%u MB", (unsigned)(flash / (1024 * 1024)));
+
+    size_t tot = 0, usd = 0;
+    if (k85_fs_info(&tot, &usd)) kf_add("Disk", "%uK/%uK", (unsigned)(usd / 1024), (unsigned)(tot / 1024));
+    else                         kf_add("Disk", "n/a");
+
+    const esp_partition_t *rp = esp_ota_get_running_partition();
+    kf_add("Slot", "%s", rp ? rp->label : "?");
+    kf_add("Display", "%dx%d", (int)M5.Display.width(), (int)M5.Display.height());
+
+    bool wifi = k85_wifi_is_connected();
+    kf_add("WiFi", "%s", wifi ? g_config.wifi_ssid : "off");
+    kf_add("IP", "%s", wifi ? k85_wifi_get_ip_str() : "-");
+    wifi_ap_record_t ap;
+    if (wifi && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) kf_add("Signal", "%d dBm", (int)ap.rssi);
+    else                                                  kf_add("Signal", "-");
+    kf_add("BT", "BLE %s", g_config.bt_disabled ? "off" : "on");
 
     int b = k85_get_battery();
-    if (b >= 0) snprintf(v, sizeof(v), "%d%%", b); else snprintf(v, sizeof(v), "n/a");
-    kv("Battery: ", v);
-
-    if (k85_wifi_is_connected()) snprintf(v, sizeof(v), "%.12s", g_config.wifi_ssid); else snprintf(v, sizeof(v), "off");
-    kv("WiFi: ", v);
-
-    // colour blocks like the real neofetch
-    static const uint32_t pal[8] = {0x000000, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF};
-    int px = wide ? 6 : tx;
-    int py = wide ? 64 : y + 4;
-    for (int i = 0; i < 8; i++) {
-        d.fillRect(px + i * 10, py, 9, 8, pal[i]);
-        if (i == 0) d.drawRect(px, py, 9, 8, fg);
-    }
+    if (b >= 0) kf_add("Battery", "%d%%", b); else kf_add("Battery", "n/a");
+    kf_add("Time", "%s", k85_get_time_str());
 }
 
-static void run_neofetch(void) {
+// draws one page, returns the number of pages
+static int kf_draw(int &page) {
+    auto &d = M5.Display;
+    uint32_t bg = k85_get_bg(), fg = k85_get_fg(), accent = k85_get_accent();
+    int w = d.width(), h = d.height();
+    bool wide = w >= 200;
+    d.fillScreen(bg);
+    d.setTextSize(1);
+
+    int tx, ty, py, px;
+    if (wide) { draw_capybara(4, 8); tx = 64; ty = 6; px = 4; py = 56; }
+    else      { draw_capybara((w - 54) / 2, 2); tx = 4; ty = 54; px = (w - 48) / 2; py = 46; }
+
+    static const uint32_t pal[8] = {0x000000, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF};
+    for (int i = 0; i < 8; i++) d.fillRect(px + i * 6, py, 6, 5, pal[i]);
+    d.drawRect(px, py, 6, 5, fg);
+
+    char head[40], sep[40];
+    snprintf(head, sizeof(head), "%.12s@k85os", k85_get_device_name());
+    size_t hl = strlen(head);
+    memset(sep, '-', hl);
+    sep[hl] = 0;
+    d.setCursor(tx, ty);     d.setTextColor(accent, bg); d.print(head);
+    d.setCursor(tx, ty + 9); d.setTextColor(fg, bg);     d.print(sep);
+
+    int y0 = ty + 20;
+    int per = (h - y0 - 11) / 9;
+    if (per < 1) per = 1;
+    int pages = (s_kf_n + per - 1) / per;
+    if (pages < 1) pages = 1;
+    if (page >= pages) page = pages - 1;
+    if (page < 0) page = 0;
+
+    int y = y0;
+    for (int i = page * per; i < s_kf_n && i < (page + 1) * per; i++) {
+        char key[16], val[48];
+        snprintf(key, sizeof(key), "%s: ", s_kf[i].k);
+        int vmax = (w - tx) / 6 - (int)strlen(key);
+        snprintf(val, sizeof(val), "%.*s", vmax > 0 ? vmax : 1, s_kf[i].v);
+        d.setCursor(tx, y); d.setTextColor(accent, bg); d.print(key);
+        d.setTextColor(fg, bg); d.print(val);
+        y += 9;
+    }
+
+    char foot[32];
+    if (pages > 1) snprintf(foot, sizeof(foot), "A/B %d/%d  A+B=exit", page + 1, pages);
+    else           snprintf(foot, sizeof(foot), "A+B=exit");
+    d.setCursor(tx, h - 9);
+    d.setTextColor(0x888888, bg);
+    d.print(foot);
+    return pages;
+}
+
+static void run_kfetch(void) {
     k85_wait_ab_release();
-    bool first = true;
+    int page = 0, pages = 1;
+    bool redraw = true;
     uint32_t last = 0;
     while (true) {
         k85_input_update();
-        if (k85_btn_a_pressed() || k85_btn_b_pressed() || k85_ab_held(300)) { k85_wait_ab_release(); return; }
+        if (k85_ab_held(500)) { k85_wait_ab_release(); return; }
+        bool both = k85_btn_a_is_down() && k85_btn_b_is_down();
+        if (!both) {
+            if (k85_btn_b_pressed()) { page++; if (page >= pages) page = 0; redraw = true; }
+            if (k85_btn_a_pressed()) { page--; if (page < 0) page = pages - 1; redraw = true; }
+        }
         uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-        if (first || now - last >= 1000) {
-            first = false;
+        if (redraw || now - last >= 1000) {
+            redraw = false;
             last = now;
-            draw_neofetch();
+            kf_build();
+            pages = kf_draw(page);
         }
         vTaskDelay(pdMS_TO_TICKS(40));
     }
 }
-
 // ============================ cmatrix ============================
 static void run_matrix(void) {
     auto &d = M5.Display;
@@ -337,13 +403,13 @@ static void run_cal(void) {
 
 // ============================ menu ============================
 void k85_run_linux_menu(void) {
-    static const char *const items[] = {"neofetch", "cmatrix", "fortune | cowsay", "cal", "top", "Back"};
+    static const char *const items[] = {"kfetch", "cmatrix", "fortune | cowsay", "cal", "top", "Back"};
     const int count = (int)(sizeof(items) / sizeof(items[0]));
     while (true) {
-        int idx = k85_run_list_menu("LINUX", items, count, nullptr);
+        int idx = k85_run_list_menu("CAPY", items, count, nullptr);
         if (idx < 0 || idx == count - 1) return;
         switch (idx) {
-            case 0: run_neofetch(); break;
+            case 0: run_kfetch(); break;
             case 1: run_matrix(); break;
             case 2: run_fortune(); break;
             case 3: run_cal(); break;

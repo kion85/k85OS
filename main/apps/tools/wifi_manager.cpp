@@ -1,4 +1,4 @@
-﻿#include "wifi_manager.h"
+#include "wifi_manager.h"
 #include "wifi.h"
 #include "config.h"
 #include "common.h"
@@ -62,6 +62,12 @@ static void scan_and_connect(void) {
 static void forget_current(void) {
     k85_show_message("Forgetting...");
     k85_wifi_disconnect();
+    for (int i = 0; i < g_config.wifi_networks_count; i++) {   // K85WM1: forget the saved copy too
+        if (strcmp(g_config.wifi_networks[i].ssid, g_config.wifi_ssid) != 0) continue;
+        for (int j = i; j < g_config.wifi_networks_count - 1; j++) g_config.wifi_networks[j] = g_config.wifi_networks[j + 1];
+        memset(&g_config.wifi_networks[g_config.wifi_networks_count - 1], 0, sizeof(k85_wifi_net_t));
+        g_config.wifi_networks_count--; i--;
+    }
     g_config.wifi_ssid[0] = 0;
     g_config.wifi_password[0] = 0;
     g_config.wifi_saved = false;

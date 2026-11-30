@@ -655,7 +655,8 @@ void k85_run_security_status(void) {
     snprintf(line, sizeof(line), "JTAG (pad):       %s", jtag_pad_off ? "disabled" : "enabled"); put_row(2, line, p);
     snprintf(line, sizeof(line), "JTAG (USB):       %s", jtag_usb_off ? "disabled" : "enabled"); put_row(3, line, p);
     snprintf(line, sizeof(line), "ROM download:     %s", rom_dl_off ? "disabled" : "enabled");   put_row(4, line, p);
-    put_row(5, "OTA signature:    Ed25519 required", p);
+    put_row(5, "OTA update:       Ed25519 signed", p);
+    put_row(7, "Rec / Other fw:   not signed", p);
     snprintf(line, sizeof(line), "BIOS password:    %s", bios_pw ? "ON" : "OFF");     put_row(6, line, p);
     put_row(8, "A+B=exit", p);
     wait_ab_exit();

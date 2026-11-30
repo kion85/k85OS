@@ -655,7 +655,18 @@ static void cmd_watch(int argc, char **argv, Out *o) {
     free(tmp);
 }
 
-static void cmd_neofetch(int, char **, Out *o) {
+// K85KF2: kfetch = neofetch with a capybara; "neofetch" stays as an alias
+static const char *const kCapy[] = {
+    "      ,o,            ",
+    "   ,-'---`-.____     ",
+    "  /  o         _ \\   ",
+    " ( __,    ____/ \\ )  ",
+    "  `--'\\__/    \\_/'   ",
+    "     || ||  || ||    ",
+};
+#define KCAPY_N (int)(sizeof(kCapy) / sizeof(kCapy[0]))
+
+static void cmd_kfetch(int, char **, Out *o) {
     esp_chip_info_t chip;
     esp_chip_info(&chip);
     int64_t s = esp_timer_get_time() / 1000000;
@@ -663,21 +674,23 @@ static void cmd_neofetch(int, char **, Out *o) {
     size_t pt = heap_caps_get_total_size(MALLOC_CAP_SPIRAM), pf = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     size_t ft = 0, fu = 0;
     k85_fs_info(&ft, &fu);
-
-    o_puts(o, "root@k85os\r\n----------\r\n");
-    o_printf(o, "OS:      k85OS v%s\r\n", K85_FW_VERSION);
-    o_printf(o, "Host:    %s\r\n", k85_get_device_name());
-    o_printf(o, "Kernel:  ESP-IDF %s\r\n", esp_get_idf_version());
-    o_printf(o, "Uptime:  %lldh %lldm %llds\r\n", (long long)(s / 3600), (long long)((s % 3600) / 60), (long long)(s % 60));
-    o_printf(o, "CPU:     %s rev %d.%d, %d cores\r\n", CONFIG_IDF_TARGET, chip.revision / 100, chip.revision % 100, chip.cores);
-    o_printf(o, "Memory:  %uK / %uK  (PSRAM %uK / %uK)\r\n", (unsigned)((it - ifr) / 1024), (unsigned)(it / 1024),
-             (unsigned)((pt - pf) / 1024), (unsigned)(pt / 1024));
-    o_printf(o, "Disk:    %uK / %uK (littlefs)\r\n", (unsigned)(fu / 1024), (unsigned)(ft / 1024));
-    o_printf(o, "Display: %dx%d\r\n", (int)M5.Display.width(), (int)M5.Display.height());
-    o_printf(o, "Network: %s\r\n", k85_wifi_is_connected() ? k85_wifi_get_ip_str() : "offline");
-    o_puts(o, "Shell:   k85sh\r\n");
+    char inf[12][80];
+    int n = 0;
+    snprintf(inf[n++], 80, "root@k85os");
+    snprintf(inf[n++], 80, "----------");
+    snprintf(inf[n++], 80, "OS:      k85OS v%s", K85_FW_VERSION);
+    snprintf(inf[n++], 80, "Host:    %.20s", k85_get_device_name());
+    snprintf(inf[n++], 80, "Kernel:  ESP-IDF %.14s", esp_get_idf_version());
+    snprintf(inf[n++], 80, "Uptime:  %lldh %lldm %llds", (long long)(s / 3600), (long long)((s % 3600) / 60), (long long)(s % 60));
+    snprintf(inf[n++], 80, "CPU:     %s r%d.%d %dc", CONFIG_IDF_TARGET, chip.revision / 100, chip.revision % 100, chip.cores);
+    snprintf(inf[n++], 80, "Radio:   %s%s", (chip.features & CHIP_FEATURE_WIFI_BGN) ? "WiFi " : "", (chip.features & CHIP_FEATURE_BLE) ? "BLE" : "");
+    snprintf(inf[n++], 80, "Memory:  %uK/%uK PSRAM %uK/%uK", (unsigned)((it - ifr) / 1024), (unsigned)(it / 1024), (unsigned)((pt - pf) / 1024), (unsigned)(pt / 1024));
+    snprintf(inf[n++], 80, "Disk:    %uK/%uK", (unsigned)(fu / 1024), (unsigned)(ft / 1024));
+    snprintf(inf[n++], 80, "Display: %dx%d", (int)M5.Display.width(), (int)M5.Display.height());
+    snprintf(inf[n++], 80, "Network: %s", k85_wifi_is_connected() ? k85_wifi_get_ip_str() : "offline");
+    int rows = n > KCAPY_N ? n : KCAPY_N;
+    for (int i = 0; i < rows; i++) o_printf(o, "%-22s%s\r\n", i < KCAPY_N ? kCapy[i] : "", i < n ? inf[i] : "");
 }
-
 // Tells whether the display can be read back (needed for screenshots). Leaves a 2x2 blue dot at the top-left.
 static void cmd_scrprobe(int, char **, Out *o) {
     auto &d = M5.Display;
@@ -1018,7 +1031,7 @@ static const CmdEntry kCmds[] = {
     { "cp", cmd_cp },         { "mv", cmd_mv },           { "rm", cmd_rm },         { "mkdir", cmd_mkdir },
     { "touch", cmd_touch },   { "date", cmd_date },       { "df", cmd_df },         { "du", cmd_du },
     { "hostname", cmd_hostname }, { "ifconfig", cmd_ifconfig }, { "nslookup", cmd_nslookup },
-    { "wget", cmd_wget },     { "curl", cmd_curl },       { "watch", cmd_watch },   { "neofetch", cmd_neofetch },
+    { "wget", cmd_wget },     { "curl", cmd_curl },       { "watch", cmd_watch },   { "neofetch", cmd_kfetch }, { "kfetch", cmd_kfetch },
     { "at", cmd_at },         { "tar", cmd_tar },         { "scrprobe", cmd_scrprobe },
     { "scrshot", cmd_scrshot },
 };

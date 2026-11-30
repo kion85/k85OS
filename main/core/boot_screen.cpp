@@ -5,6 +5,7 @@
 #include "config.h"
 #include "theme.h"
 #include "boot_theme.h"
+#include "k85_fun.h"
 #include "input.h"
 #include "../apps/k85os_menu.h"
 #include "../apps/test_mode.h"
@@ -20,7 +21,7 @@
 #include <cstring>
 #include <cmath>
 
-#define K85_FW_VERSION "9.4"
+#define K85_FW_VERSION "9.5"
 #define K85_BOOT_DURATION_MS 4000
 #define K85_BOOT_MENU_TIMEOUT_MS 3000
 
@@ -62,6 +63,7 @@ static int boot_draw_title(void) {
     int y = H / 2 - 30;
     M5.Display.setCursor(x, y);
     M5.Display.print(text);
+    { int k85_cx = (W - approx_w) / 2; if (k85_cx >= 62) k85_draw_capybara(k85_cx - 60, y - 4, false); else if (y >= 46) k85_draw_capybara((W - 54) / 2, y - 46, false); }   // K85FUN1
 
     return y;
 }

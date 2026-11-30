@@ -61,6 +61,8 @@ void k85_run_bt_scan(void) {
             esp_bluedroid_init() != ESP_OK ||
             esp_bluedroid_enable() != ESP_OK) {
             k85_log("BT init failed - check sdkconfig (Bluetooth/Bluedroid enabled?)");
+            esp_bluedroid_disable(); esp_bluedroid_deinit(); esp_bt_controller_disable(); esp_bt_controller_deinit();   // K85BT1: undo a half-finished init, bring WiFi back
+            if (!g_config.wifi_disabled) k85_wifi_init();
             k85_show_message("BT scan not\nsupported here");
             vTaskDelay(pdMS_TO_TICKS(2000));
             return;

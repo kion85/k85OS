@@ -23,6 +23,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <strings.h>
 
 static char s_web_key[16];
 
@@ -110,7 +111,7 @@ static const char *login_html =
     "button{background:#0ff;color:#000;border:none;padding:8px 16px;cursor:pointer}"
     "</style></head><body><h1>k85OS Router Access</h1>"
     "<p>Enter the access code shown on the device screen.</p>"
-    "<form method=GET action=/><input type=text name=key placeholder='access code' autofocus>"
+    "<form method=POST action=/login><input type=text name=key placeholder='access code' autofocus>"
     "<br><button type=submit>Enter</button></form></body></html>";
 
 static void build_status_page(char *out, size_t out_size, const char *ssid, bool is_guest) {
@@ -152,17 +153,17 @@ static void build_status_page(char *out, size_t out_size, const char *ssid, bool
         "<h2>Access Control (ACL)</h2>"
         "<p>Empty list = all devices allowed. Add at least one MAC to switch to whitelist-only mode.</p>"
         "<form method=GET action=/acl/add>"
-        "<input type=hidden name=key value='%s'>"
+        ""
         "<input type=text name=mac placeholder='AA:BB:CC:DD:EE:FF' style='width:160px'>"
         "<button type=submit>+ Add</button></form>"
-        "<table><tr><th>MAC</th><th></th></tr>", s_web_key);
+        "<table><tr><th>MAC</th><th></th></tr>");
     if (w2 > 0) used += w2;
 
     for (int i = 0; i < n_acl; i++) {
         char row[160];
         int wr = snprintf(row, sizeof(row),
-            "<tr><td>%s</td><td><a class=del href='/acl/del?idx=%d&key=%s'>Remove</a></td></tr>",
-            macs[i], i, s_web_key);
+            "<tr><td>%s</td><td><a class=del href='/acl/del?idx=%d'>Remove</a></td></tr>",
+            macs[i], i);
         if (wr > 0 && used + (size_t)wr < out_size - 500) { memcpy(out + used, row, wr); used += wr; }
     }
 
@@ -187,18 +188,18 @@ static void build_status_page(char *out, size_t out_size, const char *ssid, bool
     int w4 = snprintf(out + used, out_size - used,
         "</table><h2>DNS Rules (blocklist)</h2>"
         "<form method=GET action=/dns/add>"
-        "<input type=hidden name=key value='%s'>"
+        ""
         "<input type=text name=mac placeholder='* or AA:BB:CC:DD:EE:FF' style='width:150px'>"
         "<input type=text name=domain placeholder='ads.example.com' style='width:150px'>"
         "<button type=submit>+ Add</button></form>"
-        "<table><tr><th>MAC</th><th>Domain</th><th></th></tr>", s_web_key);
+        "<table><tr><th>MAC</th><th>Domain</th><th></th></tr>");
     if (w4 > 0) used += w4;
 
     for (int i = 0; i < n_dns; i++) {
         char row[220];
         int wr = snprintf(row, sizeof(row),
-            "<tr><td>%s</td><td>%s</td><td><a class=del href='/dns/del?idx=%d&key=%s'>Remove</a></td></tr>",
-            dmacs[i], ddomains[i], i, s_web_key);
+            "<tr><td>%s</td><td>%s</td><td><a class=del href='/dns/del?idx=%d'>Remove</a></td></tr>",
+            dmacs[i], ddomains[i], i);
         if (wr > 0 && used + (size_t)wr < out_size - 300) { memcpy(out + used, row, wr); used += wr; }
     }
 
@@ -216,6 +217,49 @@ static bool rt_chars_ok(const char *s, const char *extra) {
         if (!ok) return false;
     }
     return true;
+}
+// K85RT2: login by form + session cookie (the key no longer travels in the URL)
+static char s_session[33];
+static int s_rt_fail = 0;
+static int64_t s_rt_lock_us = 0;
+static bool rt_streq(const char *a, const char *b) {
+    size_t la = strlen(a), lb = strlen(b);
+    unsigned char d = (unsigned char)(la != lb);
+    for (size_t i = 0; i < lb; i++) d |= (unsigned char)((unsigned char)a[i < la ? i : 0] ^ (unsigned char)b[i]);
+    return lb > 0 && d == 0;
+}
+static bool check_session(const char *req, long hend) {
+    if (!s_session[0]) return false;
+    const char *p = nullptr;
+    for (const char *h = req; h + 6 < req + hend; h++) if (h[0] == 'k' && !strncmp(h, "k85rt=", 6)) { p = h + 6; break; }
+    if (!p) return false;
+    char c[40] = {0};
+    size_t n = 0;
+    while (p + n < req + hend && p[n] != ';' && p[n] != '\r' && p[n] != '\n' && n < sizeof(c) - 1) { c[n] = p[n]; n++; }
+    return rt_streq(c, s_session);
+}
+static void rt_login(int fd, char *req, long req_len, long hend) {
+    int64_t now = esp_timer_get_time();
+    if (now < s_rt_lock_us) { send_response(fd, "401 Unauthorized", login_html); return; }
+    long want = -1;
+    for (const char *h = req; h < req + hend; h++) if ((h[0] | 32) == 'c' && strncasecmp(h, "content-length:", 15) == 0) { want = strtol(h + 15, nullptr, 10); break; }
+    while (want > 0 && req_len - (hend + 4) < want && req_len < 2047) { int r = recv(fd, req + req_len, 2047 - req_len, 0); if (r <= 0) break; req_len += r; req[req_len] = 0; }
+    char key[32] = {0};
+    get_query_param(req + hend + 4, "key", key, sizeof(key));
+    if (rt_streq(key, s_web_key)) {
+        s_rt_fail = 0;
+        unsigned char r[16];
+        esp_fill_random(r, sizeof(r));
+        for (int i = 0; i < 16; i++) snprintf(s_session + i * 2, 3, "%02x", r[i]);
+        char hd[200];
+        snprintf(hd, sizeof(hd), "HTTP/1.1 302 Found\r\nSet-Cookie: k85rt=%s; Path=/; HttpOnly; SameSite=Strict\r\nLocation: /\r\nConnection: close\r\n\r\n", s_session);
+        send(fd, hd, strlen(hd), 0);
+        return;
+    }
+    s_rt_fail++;
+    int sh = s_rt_fail > 5 ? 5 : s_rt_fail - 1;
+    s_rt_lock_us = now + (int64_t)(1 << sh) * 1000000;
+    send_response(fd, "401 Unauthorized", login_html);
 }
 static void handle_router_connection(int conn_fd, const char *ssid, bool is_guest) {
     static EXT_RAM_BSS_ATTR char req_buf[2048];
@@ -246,7 +290,8 @@ static void handle_router_connection(int conn_fd, const char *ssid, bool is_gues
         snprintf(path, sizeof(path), "%s", path_full);
     }
 
-    if (!check_key(query)) {
+    if (strcmp(method, "POST") == 0 && strcmp(path, "/login") == 0) { rt_login(conn_fd, req_buf, req_len, headers_end); return; }
+    if (!check_session(req_buf, headers_end)) {
         send_response(conn_fd, "401 Unauthorized", login_html);
         return;
     }
@@ -257,28 +302,28 @@ static void handle_router_connection(int conn_fd, const char *ssid, bool is_gues
         get_query_param(query, "domain", domain, sizeof(domain));
         if (rt_chars_ok(mac, ":*") && rt_chars_ok(domain, ".-_")) k85_router_dns_rule_add(mac, domain);
         char redir[64];
-        snprintf(redir, sizeof(redir), "/?key=%s", s_web_key);
+        snprintf(redir, sizeof(redir), "/");
         send_redirect(conn_fd, redir);
     } else if (strcmp(path, "/dns/del") == 0) {
         char idx_str[8] = {0};
         get_query_param(query, "idx", idx_str, sizeof(idx_str));
         k85_router_dns_rule_remove(atoi(idx_str));
         char redir[64];
-        snprintf(redir, sizeof(redir), "/?key=%s", s_web_key);
+        snprintf(redir, sizeof(redir), "/");
         send_redirect(conn_fd, redir);
     } else if (strcmp(path, "/acl/add") == 0) {
         char mac[18] = {0};
         get_query_param(query, "mac", mac, sizeof(mac));
         if (strlen(mac) == 17 && rt_chars_ok(mac, ":")) k85_router_acl_add(mac);
         char redir[64];
-        snprintf(redir, sizeof(redir), "/?key=%s", s_web_key);
+        snprintf(redir, sizeof(redir), "/");
         send_redirect(conn_fd, redir);
     } else if (strcmp(path, "/acl/del") == 0) {
         char idx_str[8] = {0};
         get_query_param(query, "idx", idx_str, sizeof(idx_str));
         k85_router_acl_remove(atoi(idx_str));
         char redir[64];
-        snprintf(redir, sizeof(redir), "/?key=%s", s_web_key);
+        snprintf(redir, sizeof(redir), "/");
         send_redirect(conn_fd, redir);
     } else {
         static char *body = nullptr;  // K85FIX4: a function-static initializer runs only once - a failed first malloc stayed failed forever
@@ -312,6 +357,7 @@ static void run_router_start(bool is_guest) {
     }
 
     gen_pass(s_web_key, 6 + (int)(esp_random() % 5), false);
+    s_session[0] = 0; s_rt_fail = 0; s_rt_lock_us = 0;
 
     int listen_fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (listen_fd < 0) {

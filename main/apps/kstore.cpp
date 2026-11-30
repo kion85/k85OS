@@ -36,7 +36,7 @@
 #define KS_REPO  "apps_k85os"
 #define KS_MAX   48
 
-struct KsEntry { char name[48]; char path[112]; char url[200]; uint32_t size; bool dir; };
+struct KsEntry { char name[48]; char path[112]; char url[200]; uint32_t size; bool dir; char title[24]; char desc[80]; };
 
 struct KsBuf { char *d; size_t len, cap; bool over; };
 
@@ -305,6 +305,15 @@ static void ks_handle_file(KsEntry *ents, int n, int idx) {
     if (!strcasecmp(x, ".bin")) { ks_install_bin(ents, n, idx); return; }
     if (!ks_wifi_ready()) return;
 
+    if (e.desc[0]) {   // K85KS5: description from index.json
+        char dm[200];
+        size_t o = (size_t)snprintf(dm, sizeof(dm), "%.23s\n\n", e.title[0] ? e.title : e.name);
+        int col = 0;
+        for (const char *q = e.desc; *q && o + 16 < sizeof(dm); q++) { dm[o++] = *q; if (++col >= 22 && *q == ' ') { dm[o - 1] = '\n'; col = 0; } }
+        dm[o] = 0;
+        strncat(dm, "\nA+B=continue", sizeof(dm) - strlen(dm) - 1);
+        ks_msg_wait(dm);
+    }
     const char *dir = "store";
     if (!strcasecmp(x, ".json")) dir = "games_json";
     else if (!strcasecmp(x, ".thm")) dir = "themes";  else if (!strcasecmp(x, ".lua")) dir = "scripts";
@@ -337,6 +346,40 @@ static void ks_handle_file(KsEntry *ents, int n, int idx) {
     }
 }
 
+// K85KS5: optional index.json next to the files: [{"file":"a.lua","title":"Name","desc":"Text"}]
+static void ks_load_index(KsEntry *ents, int n) {
+    int ix = -1;
+    for (int i = 0; i < n; i++) if (!ents[i].dir && !strcasecmp(ents[i].name, "index.json")) { ix = i; break; }
+    if (ix < 0) return;
+    const char *tmp = "/littlefs/k85_ksidx.tmp";
+    remove(tmp);
+    if (!k85_apprepo_download_file(ents[ix].url, tmp)) { remove(tmp); return; }
+    struct stat st;
+    if (stat(tmp, &st) != 0 || st.st_size <= 0 || st.st_size > 8192) { remove(tmp); return; }
+    char *buf = (char *)malloc((size_t)st.st_size + 1);
+    if (!buf) { remove(tmp); return; }
+    FILE *f = fopen(tmp, "rb");
+    size_t r = f ? fread(buf, 1, (size_t)st.st_size, f) : 0;
+    if (f) fclose(f);
+    buf[r] = 0;
+    remove(tmp);
+    cJSON *root = cJSON_Parse(buf);
+    free(buf);
+    if (!cJSON_IsArray(root)) { cJSON_Delete(root); return; }
+    int total = cJSON_GetArraySize(root);
+    for (int i = 0; i < total && i < 64; i++) {
+        cJSON *it = cJSON_GetArrayItem(root, i);
+        cJSON *fl = cJSON_GetObjectItem(it, "file"), *ti = cJSON_GetObjectItem(it, "title"), *ds = cJSON_GetObjectItem(it, "desc");
+        if (!cJSON_IsString(fl)) continue;
+        for (int j = 0; j < n; j++) {
+            if (ents[j].dir || strcmp(ents[j].name, fl->valuestring) != 0) continue;
+            if (cJSON_IsString(ti)) snprintf(ents[j].title, sizeof(ents[j].title), "%.23s", ti->valuestring);
+            if (cJSON_IsString(ds)) snprintf(ents[j].desc, sizeof(ents[j].desc), "%.79s", ds->valuestring);
+            break;
+        }
+    }
+    cJSON_Delete(root);
+}
 static void ks_browse(KsEntry *ents) {
     static EXT_RAM_BSS_ATTR char labels[KS_MAX + 3][36];
     const char *items[KS_MAX + 3];
@@ -359,6 +402,7 @@ static void ks_browse(KsEntry *ents) {
                 continue;
             }
             need_fetch = false;
+            ks_load_index(ents, n);
         }
 
         int cnt = 0;
@@ -370,11 +414,11 @@ static void ks_browse(KsEntry *ents) {
         for (int i = 0; i < n && cnt < KS_MAX + 2; i++) {
             const KsEntry &e = ents[i];
             if (e.name[0] == '.') continue;
-            if (!e.dir && !strcasecmp(ks_ext(e.name), ".sig")) continue;
+            if (!e.dir && (!strcasecmp(ks_ext(e.name), ".sig") || !strcasecmp(e.name, "index.json"))) continue;
             if (root && !main_page && !e.dir) continue;
             if (root && main_page && e.dir) continue;
             if (e.dir) snprintf(labels[cnt], sizeof(labels[0]), "%.18s/", e.name);
-            else snprintf(labels[cnt], sizeof(labels[0]), "%.19s", e.name);
+            else snprintf(labels[cnt], sizeof(labels[0]), "%.19s", e.title[0] ? e.title : e.name);
             items[cnt] = labels[cnt]; map[cnt] = i; cnt++;
         }
         items[cnt] = "Back"; map[cnt] = -1; cnt++;
