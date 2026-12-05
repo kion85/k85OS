@@ -87,6 +87,7 @@ void k85_config_defaults(k85_config_t *cfg) {
     cfg->ap_channel = 1;
     cfg->ap_open = false;
     cfg->bg_gradient_enabled = false;
+    cfg->ny_mode = 0;   // K85NY5
     cfg->menu_ui_style = 0;
     cfg->bios_ui_style = 0;
     cfg->sleep_wake_mode = 0;
@@ -336,6 +337,7 @@ static cJSON *cfg_to_json(const k85_config_t *c) {
     cJSON_AddNumberToObject(root, "ap_channel", c->ap_channel);
     cJSON_AddBoolToObject(root, "ap_open", c->ap_open);
     cJSON_AddBoolToObject(root, "bg_gradient_enabled", c->bg_gradient_enabled);
+    cJSON_AddNumberToObject(root, "ny_mode", c->ny_mode);
     cJSON_AddNumberToObject(root, "menu_ui_style", c->menu_ui_style);
     cJSON_AddNumberToObject(root, "bios_ui_style", c->bios_ui_style);
     cJSON_AddNumberToObject(root, "boot_loader_style", c->boot_loader_style);
@@ -481,6 +483,7 @@ static void cfg_from_json(cJSON *root, k85_config_t *out) {
     { cJSON *_x = cJSON_GetObjectItemCaseSensitive(root, "ap_channel"); if (_x && cJSON_IsNumber(_x)) out->ap_channel = _x->valueint; }
     { cJSON *_x = cJSON_GetObjectItemCaseSensitive(root, "ap_open"); if (_x) out->ap_open = cJSON_IsTrue(_x); }
     { cJSON *_x = cJSON_GetObjectItemCaseSensitive(root, "bg_gradient_enabled"); if (_x) out->bg_gradient_enabled = cJSON_IsTrue(_x); }
+    { cJSON *_ny = cJSON_GetObjectItemCaseSensitive(root, "ny_mode"); if (_ny && cJSON_IsNumber(_ny)) out->ny_mode = (_ny->valueint < 0 || _ny->valueint > 2) ? 0 : _ny->valueint; }
     { cJSON *_y = cJSON_GetObjectItemCaseSensitive(root, "menu_ui_style"); if (_y) out->menu_ui_style = _y->valueint; }
     { cJSON *_z = cJSON_GetObjectItemCaseSensitive(root, "bios_ui_style"); if (_z) out->bios_ui_style = _z->valueint; }
     { cJSON *_bl = cJSON_GetObjectItemCaseSensitive(root, "boot_loader_style"); if (_bl) out->boot_loader_style = _bl->valueint; }

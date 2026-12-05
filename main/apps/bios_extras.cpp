@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY8
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -70,7 +71,7 @@ static void hardware_monitor(void) {
     uint32_t accent = (g_config.bios_hl_color != 0xFFFFFFFF) ? g_config.bios_hl_color : th.accent;
 
     auto &d = M5.Display;
-    d.fillScreen(bg);
+    d.fillScreen(bg); k85_ny_scene();   // K85NY8
     d.setTextSize(1);
     d.setTextColor(accent, bg);
     d.setCursor(6, 4);

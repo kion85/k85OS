@@ -1,4 +1,5 @@
-﻿#include "task_manager.h"
+#include "../../core/k85_fun.h"   // K85NY9
+#include "task_manager.h"
 #include "theme.h"
 #include "battery.h"
 #include "input.h"
@@ -32,6 +33,7 @@ static void tm_draw(TaskStatus_t *tasks, UBaseType_t count, int offset) {
     uint32_t accent = k85_get_accent();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextWrap(false);
     M5.Display.setTextColor(accent, bg);

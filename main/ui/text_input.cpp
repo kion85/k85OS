@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 // K85KBD2: full on-screen keyboard: digits, QWERTY / Russian, Shift, CAPS, a Fn layer with all the symbols,
 // an Edt layer (select, copy, cut, paste, clipboard history, Home / End / Up / Down), a real space bar,
 // Enter, Del, language switch and a text cursor that moves with < > (editing in the middle of the text).
@@ -284,6 +285,7 @@ static int ti_pick(const char *title, const char *const items[], int n, int sel)
         if (sel < top) top = sel;
         else if (sel >= top + vis) top = sel - vis + 1;
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, 8);
@@ -437,6 +439,7 @@ static bool ti_run(const char *prompt, char *text, size_t cap, char *out, size_t
         const bool up = (caps != shift);
 
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, 2);
@@ -730,6 +733,7 @@ void k85_area_show(const char *const lines[], int count, const char *title) {
     uint32_t accent = k85_get_accent();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(accent, bg);
     M5.Display.setCursor(4, 2);

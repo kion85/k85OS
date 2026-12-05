@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "mic_test.h"
 #include "theme.h"
 #include "power.h"
@@ -19,6 +20,7 @@ void k85_run_mic_test(void) {
     uint32_t fg = k85_get_fg();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(fg, bg);
     M5.Display.setCursor(4, 4);

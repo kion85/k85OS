@@ -1,4 +1,5 @@
-﻿#include "reaction.h"
+#include "../../core/k85_fun.h"   // K85NY9
+#include "reaction.h"
 #include "config.h"
 #include "theme.h"
 #include "input.h"
@@ -23,6 +24,7 @@ void k85_run_reaction(void) {
 
     while (true) {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(2);
         M5.Display.setTextColor(fg, bg);
         M5.Display.setCursor(10, H / 2 - 20);

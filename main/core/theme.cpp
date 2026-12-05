@@ -1,4 +1,5 @@
-﻿#include "theme.h"
+#include "k85_fun.h"   // K85NY5
+#include "theme.h"
 #include "config.h"
 
 #include <dirent.h>
@@ -20,6 +21,7 @@ const k85_theme_t k85_themes[K85_THEME_COUNT] = {
 
 #define K85_CUSTOM_THEME_MAX 8
 #define K85_THEMES_DIR "/littlefs"
+static const k85_theme_t s_ny_theme = {"New Year", 0x0B2A1E, 0xFFFFFF, 0xFF4040, true, "bolt"};   // K85NY5
 
 static k85_theme_t s_custom_themes[K85_CUSTOM_THEME_MAX];
 static char s_custom_names[K85_CUSTOM_THEME_MAX][24];
@@ -110,6 +112,7 @@ const k85_theme_t *k85_get_theme_by_index(int idx) {
 }
 
 const k85_theme_t *k85_get_theme(void) {
+    if (k85_festive()) return &s_ny_theme;   // K85NY5
     return k85_get_theme_by_index(g_config.theme_idx);
 }
 

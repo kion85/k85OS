@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "ping.h"
 #include "common.h"
 #include "theme.h"
@@ -128,6 +129,7 @@ void k85_run_ping(void) {
         }
 
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, 4);

@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "calculator.h"
 #include "theme.h"
 #include "battery.h"
@@ -113,6 +114,7 @@ void k85_run_calculator(void) {
 
     auto draw = [&]() {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(2);
         M5.Display.fillRect(4, 4, W - 8, 28, 0x111111);
         M5.Display.setTextColor(0xFFFFFF, 0x111111);

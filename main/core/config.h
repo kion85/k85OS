@@ -121,6 +121,7 @@ typedef struct {
     char mqtt_password[64];
 
     int font_idx; // 0=Classic 1=Font2 2=Mono 3=Sans 4=Serif
+    int ny_mode;  // K85NY5: 0=Auto (1 Dec - 10 Jan) 1=On 2=Off
 
     bool setup_completed; // false у нового устройства - показываем мастер первоначальной настройки
     int cpu_freq_mhz; // 240/160/80, 0 = не задано (используется дефолт 160)

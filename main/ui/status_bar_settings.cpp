@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 #include "status_bar_settings.h"
 #include "common.h"
 #include "theme.h"
@@ -134,6 +135,7 @@ static void draw_plain(void) {
     uint32_t accent = k85_get_accent();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setCursor(4, 4);
     M5.Display.setTextColor(fg, bg);
@@ -184,6 +186,7 @@ static void draw_list_icons(void) {
     uint32_t accent = k85_get_accent();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setCursor(4, 4);
     M5.Display.setTextColor(accent, bg);
@@ -229,6 +232,7 @@ static void draw_grid(void) {
     int h = M5.Display.height();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setCursor(4, 4);
     M5.Display.setTextColor(accent, bg);

@@ -34,6 +34,7 @@
 #include "M5Unified.h"
 #include "esp_timer.h"
 #include "../core/cursor.h"
+#include "k85_fun.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -72,7 +73,7 @@ static int get_filtered_menu(const char *out[], int max_out) {
     return n;
 }
 
-static void draw_menu_background(uint32_t bg, uint32_t accent) {
+static void draw_menu_background_base(uint32_t bg, uint32_t accent) {
     if (k85_wall_active(K85_WALL_MAIN)) { k85_wall_draw(K85_WALL_MAIN, bg); return; }   // K85LOOK2
     if (!g_config.bg_gradient_enabled) {
         M5.Display.fillScreen(bg);
@@ -89,6 +90,26 @@ static void draw_menu_background(uint32_t bg, uint32_t accent) {
         int b = tb + (int)((bb - tb) * t);
         M5.Display.drawFastHLine(0, y, w, ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b);
     }
+}
+
+static void k85_ny_deco(void) { k85_ny_scene(); }   // K85NY8
+static void __attribute__((unused)) k85_ny_deco_old(void) {   // K85NY3: snow and a garland in the festive window
+    if (!k85_festive()) return;
+    auto &d = M5.Display;
+    int w = d.width(), h = d.height();
+    for (int i = 0; i < 14; i++) {
+        int x = (i * 47 + 13) % w, y = (i * 31 + 7) % (h - 12) + 2;
+        d.drawPixel(x, y, 0xFFFFFF);
+        if (i % 3 == 0) { d.drawPixel(x - 1, y, 0xCCCCFF); d.drawPixel(x + 1, y, 0xCCCCFF); d.drawPixel(x, y - 1, 0xCCCCFF); d.drawPixel(x, y + 1, 0xCCCCFF); }
+    }
+    static const uint32_t gc[4] = {0xE63946, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
+    d.drawFastHLine(0, h - 4, w, 0x2A6B3A);
+    for (int x = 6, i = 0; x < w; x += 14, i++) d.fillCircle(x, h - 2, 2, gc[i & 3]);
+}
+
+static void draw_menu_background(uint32_t bg, uint32_t accent) {
+    draw_menu_background_base(bg, accent);
+    k85_ny_deco();
 }
 
 void k85_menu_init(void) {

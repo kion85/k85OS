@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 // K85JV1: JSON viewer for ANY JSON. A lenient parser (comments, trailing commas, single quotes, bare keys, NaN, undefined,
 // BOM, JSON Lines) builds a flat node tree in PSRAM. A = next line, hold A = back, B = open / close a container
 // (or show the whole value), hold B = menu, A+B = exit.
@@ -465,6 +466,7 @@ static void jv_text_view(const char *title, const char *txt) {
         if (dirty) {
             dirty = false;
             M5.Display.fillScreen(bg);
+            k85_ny_scene_lite();   // K85NY9
             M5.Display.setTextSize(1);
             char hb[40];
             k85_u8trunc(hb, sizeof(hb), title, 30);
@@ -667,6 +669,7 @@ static void jv_draw(const JDoc &d, int nvis, int sel, int top, int rows, int dr,
     const int W = M5.Display.width(), H = M5.Display.height();
     const uint32_t bg = k85_get_bg(), accent = k85_get_accent();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     char tb[32], hb[64];
     k85_u8trunc(tb, sizeof(tb), title, 22);

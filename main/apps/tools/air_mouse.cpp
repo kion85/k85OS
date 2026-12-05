@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "air_mouse.h"
 #include "theme.h"
 #include "battery.h"
@@ -29,6 +30,7 @@ void k85_run_air_mouse(void) {
 
     auto draw_crosshair = [&](int x, int y, bool left_clicked, bool right_clicked) {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         uint32_t col = right_clicked ? 0xFFAA00 : (left_clicked ? 0xFF0000 : 0x00FFFF);
         M5.Display.drawLine(x - 8, y, x + 8, y, col);
         M5.Display.drawLine(x, y - 8, x, y + 8, col);

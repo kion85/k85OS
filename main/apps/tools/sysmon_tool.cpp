@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY10
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -131,7 +132,7 @@ void k85_run_performance(void) {
     const int gh = (H - 16 - 6) / 3;
     const int gy[3] = { 14, 14 + gh + 3, 14 + 2 * (gh + 3) };
 
-    d.fillScreen(bg);
+    d.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     d.setTextSize(1);
 
     CpuSampler cs;

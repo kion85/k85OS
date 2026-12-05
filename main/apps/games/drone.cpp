@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY10
 // K85DRONE1: Drone game (Games -> Drone).
 // With a display: hold A = up, hold B = down, double A = menu (same as the gear), double B = boost.
 // No-display web mode: the page shows a stick (or arrows) + BOOST; tap the gear in the top-left corner = menu.
@@ -714,7 +715,8 @@ void k85_run_drone(void) {
         }
 
         d_draw(cv, W, H, frame);
-        cv.pushSprite(&M5.Display, 0, 0);
+        k85_ny_lights_gfx(cv);   // K85NY10
+    cv.pushSprite(&M5.Display, 0, 0);
         frame++;
         vTaskDelay(pdMS_TO_TICKS(20));
     }

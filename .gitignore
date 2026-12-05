@@ -89,3 +89,4 @@ sdkconfig.keep
 
 *.ny4bak
 gen_ota_keys.py
+*.nybak*

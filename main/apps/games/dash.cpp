@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY10
 // k85OS "Dash": one-button runner. A = jump (hold = keep jumping), B = pause menu.
 // A level is a text spec: letters = obstacle segments (k_segs), digits = flat columns.
 #include "dash.h"
@@ -517,7 +518,8 @@ static int dash_play(int lv) {
         }
 
         dash_draw(g, W, H, GY, PX, FIN, L, s);
-        if (use_canvas) canvas.pushSprite(0, 0);
+        if (use_canvas) k85_ny_lights_gfx(canvas);   // K85NY10
+    if (use_canvas) canvas.pushSprite(0, 0);
 
         const int el = (int)(dash_now_ms() - t0);
         const int rem = DASH_FRAME_MS - el;

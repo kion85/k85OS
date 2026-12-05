@@ -429,6 +429,9 @@ static const char *PAGE = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8
 <title>k85OS</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-user-select:none;user-select:none}
+#k85sn{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5}/*K85NY5*/
+#k85gl{position:fixed;left:0;right:0;top:0;height:5px;pointer-events:none;z-index:6;background:repeating-linear-gradient(90deg,#e63946 0 10px,#ffc83d 10px 20px,#2ec4b6 20px 30px,#7bd88f 30px 40px);animation:k85bl 1s steps(2) infinite}
+@keyframes k85bl{50%{opacity:.3}}
 canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;image-rendering:pixelated;display:none;touch-action:none}
 #m{position:fixed;left:0;right:0;top:40%;text-align:center;color:#9cf;font:16px monospace;padding:0 16px}
 #t{position:fixed;left:0;right:0;bottom:8px;text-align:center;color:#8899aa;font:12px monospace;pointer-events:none}
@@ -486,6 +489,14 @@ canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;i
 <div class="r">кнопки<button data-pm="btn">A/B</button><button data-pm="zone">зоны</button><button data-pm="off">выкл</button></div>
 </div>
 <script>
+(function(){/*K85NY5*/var D=new Date(),m=D.getMonth();return;/*K85NY9: overlay off, the screen already has the festive scene*/if(!(m==11||(m==0&&D.getDate()<=10)))return;
+var s=document.createElement('canvas'),g=document.createElement('div'),c=s.getContext('2d'),F=[],i;
+s.id='k85sn';g.id='k85gl';document.body.appendChild(s);/*K85NY6*/
+function rs(){s.width=innerWidth;s.height=innerHeight}rs();addEventListener('resize',rs);
+for(i=0;i<70;i++)F.push({x:Math.random()*s.width,y:Math.random()*s.height,r:1+Math.random()*2.2,v:.3+Math.random()*.9,p:Math.random()*6.28});
+(function t(){c.clearRect(0,0,s.width,s.height);c.fillStyle='rgba(255,255,255,.85)';
+for(i=0;i<F.length;i++){var f=F[i];f.y+=f.v;f.p+=.02;f.x+=Math.sin(f.p)*.4;if(f.y>s.height){f.y=-4;f.x=Math.random()*s.width}c.beginPath();c.arc(f.x,f.y,f.r,0,6.283);c.fill()}
+requestAnimationFrame(t)})()})();
 var N=localStorage.k85n;
 if(!N){N=(Math.random().toString(36)+'00000000').slice(2,10)+Date.now().toString(36).slice(-4);localStorage.k85n=N}
 var T=null,V=0,LR=0,swap=localStorage.k85s==='1';
@@ -508,8 +519,9 @@ function render(nw,nh,r){
  var sw=(r&1)?nh:nw,sh=(r&1)?nw:nh;
  if(cv.width!==sw||cv.height!==sh){cv.width=sw;cv.height=sh}
  cv.style.display='block';
- var im=cx.createImageData(sw,sh),d=new Uint32Array(im.data.buffer),f=((1<<r)&0x96)!==0;
- for(var y=0;y<sh;y++)for(var x=0;x<sw;x++){
+ if(!window.k85im||k85im.width!==sw||k85im.height!==sh){window.k85im=cx.createImageData(sw,sh);window.k85d=new Uint32Array(k85im.data.buffer)}var im=k85im,d=k85d,f=((1<<r)&0x96)!==0;
+ if(r===0){for(var i=0,n=sw*sh;i<n;i++){var q=px[i];if(swap)q=((q&255)<<8)|(q>>8);d[i]=lut[q]}cx.putImageData(im,0,0);return}
+for(var y=0;y<sh;y++)for(var x=0;x<sw;x++){
   var bx=x,by=y;
   if(f)by=sh-1-by;
   if(r&2)bx=sw-1-bx;

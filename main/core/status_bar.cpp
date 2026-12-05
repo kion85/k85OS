@@ -1,3 +1,4 @@
+#include "k85_fun.h"   // K85NY5
 #include "status_bar.h"
 #include "../ui/look.h"
 #include "config.h"
@@ -32,6 +33,14 @@ static bool get_cpu_temp_c(float *out) {
 // K85SB1: the text is rebuilt once per second and cached, so any screen may redraw the bar as often as it wants.
 // Returns the x position where the text starts (the screen width when the bar is empty), so a title can be clipped.
 static bool s_sb_overlay = false;   // K85SB3: overlay mode paints only a patch behind its own text
+// K85NY5: blinking garland along the top edge of the status strip
+static void k85_ny_lights(int w) {
+    if (!k85_festive()) return;
+    static const uint32_t gc[4] = {0xFF3030, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
+    int ph = (int)((esp_timer_get_time() / 500000) & 1);
+    M5.Display.drawFastHLine(0, 0, w, 0x2A6B3A);
+    for (int x = 4, i = 0; x < w; x += 12, i++) M5.Display.fillRect(x - 1, 0, 3, 3, ((i + ph) & 1) ? gc[i & 3] : 0x1B3B24);
+}
 int k85_status_bar_draw(void) {
     uint32_t flags = g_config.sb_flags;
     uint32_t bg = (g_config.sb_bg_color == 0xFFFFFFFF) ? k85_get_bg() : g_config.sb_bg_color;
@@ -107,6 +116,7 @@ int k85_status_bar_draw(void) {
     if (s_sb_overlay && line[0]) { if (!k85_banner_draw(x - 2, w - x + 2)) M5.Display.fillRect(x - 2, 0, w - x + 2, 12, bg); }
     M5.Display.setCursor(x, 4);
     M5.Display.print(line);
+    k85_ny_lights(w);   // K85NY5
     return line[0] ? x : w;
 }
 

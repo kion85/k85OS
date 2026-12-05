@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 #include "k85os_menu.h"
 #include "esp_attr.h"
 #include "voice.h" // K85V:inc
@@ -369,6 +370,7 @@ static void run_customization_menu(void) {
         uint32_t fg = k85_get_fg();
         uint32_t accent = k85_get_accent();
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setCursor(4, 2);
         M5.Display.setTextColor(accent, bg);

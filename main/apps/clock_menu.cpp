@@ -39,6 +39,7 @@ static void run_clock_face(void) {
 
     uint32_t bg = k85_get_bg();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(k85_get_accent(), bg);
     M5.Display.setCursor(10, 6);
@@ -70,6 +71,20 @@ static void run_clock_face(void) {
                 M5.Display.setTextColor(0x888888, k85_get_bg());
                 M5.Display.setCursor((scr_w - (int)strlen(d) * 6) / 2, scr_h / 2 + 8);
                 M5.Display.print(d);
+                { time_t k85_ny = time(nullptr); struct tm k85_nt; localtime_r(&k85_ny, &k85_nt);   // K85NY1: New Year countdown
+                  if (k85_festive()) {
+                      char k85_nb[40], k85_pd[40];
+                      int k85_y = k85_nt.tm_year + 1900;
+                      int k85_dl = ((k85_y % 4 == 0 && k85_y % 100 != 0) || k85_y % 400 == 0) ? 366 : 365;
+                      int k85_left = k85_dl - k85_nt.tm_yday - 1;
+                      if (k85_nt.tm_mon == 0) snprintf(k85_nb, sizeof(k85_nb), "Happy New Year!");
+                      else if (k85_left <= 0) snprintf(k85_nb, sizeof(k85_nb), "New Year tonight!");
+                      else snprintf(k85_nb, sizeof(k85_nb), "%d days to New Year", k85_left);
+                      snprintf(k85_pd, sizeof(k85_pd), "%-24s", k85_nb);
+                      M5.Display.setTextColor(0xFF4060, k85_get_bg());
+                      M5.Display.setCursor((scr_w - 24 * 6) / 2, scr_h / 2 + 19);
+                      M5.Display.print(k85_pd);
+                  } }
             }
             k85_status_bar_overlay();
         }
@@ -146,6 +161,7 @@ static int input_number_field(const char *label, int initial, int max_val) {
     while (true) {
         k85_input_update();
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(2);
         M5.Display.setTextColor(k85_get_fg(), bg);
         M5.Display.setCursor(10, 40);
@@ -196,6 +212,7 @@ static void run_timer(void) {
         int rs = (int)(remain % 60);
 
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(3);
         M5.Display.setTextColor(k85_get_fg(), bg);
         M5.Display.setCursor(10, 50);
@@ -270,6 +287,7 @@ static void run_time_settings(void) {
     while (true) {
         k85_input_update();
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(2);
         M5.Display.setTextColor(k85_get_fg(), bg);
         M5.Display.setCursor(6, 6);

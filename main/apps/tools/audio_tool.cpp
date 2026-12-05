@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY10
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -262,7 +263,7 @@ static void put_padded(int x, int y, const char *s, int width_chars, uint32_t fg
 
 static void draw_static(const Layout &L, uint32_t bg, uint32_t fg, bool with_spectrum) {
     auto &d = M5.Display;
-    d.fillScreen(bg);
+    d.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     d.setTextSize(1);
 
     if (with_spectrum) {

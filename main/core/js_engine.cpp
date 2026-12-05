@@ -1,3 +1,4 @@
+#include "k85_fun.h"   // K85NY9
 // K85LUA1: Lua 5.4 (MIT) scripts. Shell: lua <file> | lua -e "code". Menu: Lua. KStore runs .lua too.
 // ui=true: screen + buttons (menu), ui=false: headless (shell / cron / startup.sh, 20 s limit).
 #include "js_engine.h"
@@ -390,6 +391,7 @@ static bool jn_run(const char *code, size_t len, const char *name, char *out, si
     if (s_c.cv) { s_c.cv->deleteSprite(); delete s_c.cv; s_c.cv = nullptr; }
     if (ui) {
         M5.Display.fillScreen(k85_get_bg());
+        k85_ny_scene_lite();   // K85NY9
         k85_wait_ab_release();
     }
     s_running = false;

@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY10
 #include "linux_menu.h"
 #include "list_menu.h"
 #include "theme.h"
@@ -129,7 +130,7 @@ static int kf_draw(int &page) {
     uint32_t bg = k85_get_bg(), fg = k85_get_fg(), accent = k85_get_accent();
     int w = d.width(), h = d.height();
     bool wide = w >= 200;
-    d.fillScreen(bg);
+    d.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     d.setTextSize(1);
 
     int tx, ty, py, px;
@@ -300,7 +301,7 @@ static void draw_cowsay(const char *text) {
         n++;
     }
 
-    d.fillScreen(bg);
+    d.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     d.setTextSize(1);
     d.setTextColor(fg, bg);
     int y = 6, x = 4;
@@ -369,7 +370,7 @@ static void run_cal(void) {
     auto &d = M5.Display;
     uint32_t bg = k85_get_bg(), fg = k85_get_fg(), accent = k85_get_accent();
     int w = d.width();
-    d.fillScreen(bg);
+    d.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     d.setTextSize(1);
 
     char title[32];

@@ -1,4 +1,5 @@
-﻿#include "boot_theme.h"
+#include "k85_fun.h"   // K85NY5
+#include "boot_theme.h"
 
 #include <cstdio>
 #include <cstring>
@@ -6,7 +7,7 @@
 #include <sys/stat.h>
 
 K85BootTheme k85_boot_theme_load(void) {
-    K85BootTheme t = { 0x000000, 0xFFFFFF, 0x00FFFF }; // дефолт
+    K85BootTheme t = { k85_festive() ? 0x0B2A1Eu : 0x000000u, 0xFFFFFF, k85_festive() ? 0xFF4040u : 0x00FFFFu }; /* K85NY8 */ /* K85NY5 */ // дефолт
 
     struct stat st;
     if (stat(K85_BOOT_THEME_DIR, &st) != 0) {

@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "melodies.h"
 #include "theme.h"
 #include "battery.h"
@@ -41,12 +42,41 @@ static const Note MELODY_TETRIS[] = {
     {262,150},{0,150},
 };
 
+// K85NY6: New Year / Christmas tunes (traditional, public domain)
+static const Note MELODY_JINGLE[] = {
+    {330,200},{330,200},{330,400},{330,200},{330,200},{330,400},
+    {330,200},{392,200},{262,300},{294,100},{330,800},{0,100},
+    {349,200},{349,200},{349,300},{349,100},{349,200},{330,200},{330,200},{330,100},{330,100},
+    {294,200},{294,200},{330,200},{294,400},{392,400},{0,100},
+};
+static const Note MELODY_XMAS[] = {
+    {294,250},{392,250},{392,125},{440,125},{392,125},{370,125},{330,250},{330,250},{330,250},
+    {440,250},{440,125},{494,125},{440,125},{392,125},{370,250},{294,250},{294,250},
+    {494,250},{494,125},{523,125},{494,125},{440,125},{392,250},{330,250},{294,125},{294,125},
+    {330,250},{440,250},{370,250},{392,500},{0,100},
+};
+static const Note MELODY_SILENT[] = {
+    {392,450},{440,150},{392,300},{330,900},
+    {392,450},{440,150},{392,300},{330,900},
+    {587,600},{587,300},{494,900},
+    {523,600},{523,300},{392,900},
+    {440,600},{440,300},{523,450},{494,150},{440,300},
+    {392,450},{440,150},{392,300},{330,900},
+    {440,600},{440,300},{523,450},{494,150},{440,300},
+    {392,450},{440,150},{392,300},{330,900},
+    {587,600},{587,300},{698,450},{587,150},{494,300},
+    {523,900},{659,900},
+    {523,300},{392,300},{330,300},{392,450},{349,150},{294,300},{262,900},{0,100},
+};
 struct MelodyEntry { const char *name; const Note *notes; int count; };
 static const MelodyEntry BUILTIN_MELODIES[] = {
     {"Mario", MELODY_MARIO, (int)(sizeof(MELODY_MARIO)/sizeof(Note))},
     {"Nokia", MELODY_NOKIA, (int)(sizeof(MELODY_NOKIA)/sizeof(Note))},
     {"Star Wars", MELODY_STARWARS, (int)(sizeof(MELODY_STARWARS)/sizeof(Note))},
     {"Tetris", MELODY_TETRIS, (int)(sizeof(MELODY_TETRIS)/sizeof(Note))},
+    {"Jingle Bells", MELODY_JINGLE, (int)(sizeof(MELODY_JINGLE)/sizeof(Note))},
+    {"Merry Xmas", MELODY_XMAS, (int)(sizeof(MELODY_XMAS)/sizeof(Note))},
+    {"Silent Night", MELODY_SILENT, (int)(sizeof(MELODY_SILENT)/sizeof(Note))},
 };
 #define BUILTIN_MELODIES_COUNT (int)(sizeof(BUILTIN_MELODIES)/sizeof(BUILTIN_MELODIES[0]))
 
@@ -86,6 +116,7 @@ static void run_tone_composer(void) {
 
     auto draw = [&]() {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, 2);

@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 // K85IR2: IR remote v2 - IR TX / IR RX / Saved codes, portrait view while inside this tool
 #include "ir_remote.h"
 #include "common.h"
@@ -313,16 +314,19 @@ static void ir_enter_screen(void) {
     int r = (s_old_rot & 4) | (((s_old_rot & 3) + K85_IR_ROT_STEP) & 3);
     M5.Display.setRotation(r);
     M5.Display.fillScreen(k85_get_bg());
+    k85_ny_scene_lite();   // K85NY9
 }
 
 static void ir_leave_screen(void) {
     M5.Display.setRotation(s_old_rot);   // always back to the normal orientation
     M5.Display.fillScreen(k85_get_bg());
+    k85_ny_scene_lite();   // K85NY9
 }
 
 static void ir_msg(const char *text) {
     uint32_t bg = k85_get_bg();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextWrap(true);
     M5.Display.setTextColor(0xFFFFFF, bg);
@@ -661,6 +665,7 @@ static void ir_default_name(const K85IrSaved *c, char *out, size_t cap) {
 static void rx_draw(uint32_t seen, uint32_t noise, const char *status) {
     uint32_t bg = k85_get_bg();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextWrap(true);
     M5.Display.setTextColor(k85_get_accent(), bg);

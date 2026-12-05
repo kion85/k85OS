@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 // K85MSG1: offline messenger over ESP-NOW. Chat (everyone / private) + file transfer (stop-and-wait, CRC32).
 #include "messenger.h"
 #include "config.h"
@@ -826,4 +827,5 @@ void k85_run_messenger(void) {
     }
     if (hl) { if ((int)orig_ch != s_ch) { s_ch = orig_ch; apply_channel(); } if (g_config.wifi_saved && !g_config.wifi_disabled) esp_wifi_connect(); }
     M5.Display.fillScreen(k85_get_bg());
+    k85_ny_scene_lite();   // K85NY9
 }

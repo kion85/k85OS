@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY10
 // K85REC: recovery from an SD card (boot loader menu -> Rec).
 // Lists the .bin files on the card, checks that the image fits the free OTA slot and that it is an app
 // image for the ESP32-S3, writes it into the free slot and goes back to the boot loader menu.
@@ -45,7 +46,7 @@ static void rec_text_center(int y, const char *s, int size, uint32_t fg, uint32_
 static void rec_screen(const char *l1, const char *l2, const char *l3) {
     auto &d = M5.Display;
     uint32_t bg = k85_get_bg(), fg = k85_get_fg(), ac = k85_get_accent();
-    d.fillScreen(bg); d.setTextWrap(false);
+    d.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */ d.setTextWrap(false);
     int h = d.height();
     rec_text_center(h / 2 - 32, l1, 2, ac, bg);
     if (l2 && l2[0]) rec_text_center(h / 2 - 4, l2, 1, fg, bg);

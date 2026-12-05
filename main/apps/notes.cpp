@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 // K85NOTES1: Notes app (main menu -> Notes).
 // Storage: one file on LittleFS, notes separated by byte 0x1E.
 // A = next item, B = select, A+B (hold) = back / exit.
@@ -129,6 +130,7 @@ static int pick(const char *title, const char *const items[], int n, int sel) {
         if (sel < top) top = sel;
         else if (sel >= top + vis) top = sel - vis + 1;
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, ty);
@@ -189,6 +191,7 @@ static void view_note(const char *txt) {
     int top = 0;
     auto draw = [&]() {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(fg, bg);
         for (int r = 0; r < vis && top + r < nl; r++) {

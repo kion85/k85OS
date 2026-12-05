@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY5
 #include "list_menu.h"
 #include "lang.h"
 #include "look.h"
@@ -66,7 +67,7 @@ static void draw_list_plain(const char *title, const char *const items[], int co
                              const char *const score_keys[], int sel, int scroll,
                              uint32_t bg, uint32_t fg, uint32_t accent) {
     int H = M5.Display.height();
-    k85_wall_draw(K85_WALL_SYS, bg);
+    k85_wall_draw(K85_WALL_SYS, bg);  k85_ny_snow();
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(accent, bg);
     draw_title_and_bar(title, accent);
@@ -97,7 +98,7 @@ static void draw_list_icons(const char *title, const char *const items[], int co
                              uint32_t bg, uint32_t fg, uint32_t accent, K85IconDrawFn icon_fn) {
     int H = M5.Display.height();
     int W = M5.Display.width();
-    k85_wall_draw(K85_WALL_SYS, bg);
+    k85_wall_draw(K85_WALL_SYS, bg);  k85_ny_snow();
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(accent, bg);
     draw_title_and_bar(title, accent);
@@ -131,7 +132,7 @@ static void draw_list_grid(const char *title, const char *const items[], int cou
                             uint32_t bg, uint32_t fg, uint32_t accent, K85IconDrawFn icon_fn) {
     int H = M5.Display.height();
     int W = M5.Display.width();
-    k85_wall_draw(K85_WALL_SYS, bg);
+    k85_wall_draw(K85_WALL_SYS, bg);  k85_ny_snow();
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(accent, bg);
     draw_title_and_bar(title, accent);

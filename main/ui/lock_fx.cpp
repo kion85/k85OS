@@ -4,6 +4,7 @@
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 #include "lock_fx.h"
 #include "look.h"
+#include "k85_fun.h"
 #include "theme.h"
 #include "config.h"
 #include "common.h"
@@ -370,6 +371,7 @@ static bool load_json_scene(const char *file, Scene &s) {
 }
 
 static void scene_load_current(Scene &s) {
+    if (k85_festive() && !strcmp(s_cfg.scene, "Classic")) { scene_builtin(1, s); return; }   // K85NY4: snow on the lock screen in the festive window
     scene_classic(s);
     size_t l = strlen(s_cfg.scene);
     if (l > 5 && !strcasecmp(s_cfg.scene + l - 5, ".json")) {
@@ -731,6 +733,14 @@ void k85_lockfx_frame(const char *tm, const char *date, const char *name, const 
     if (!s_frozen || s_nb > 0 || s_ring_on) update(dt);
     s_bg->pushSprite(s_fx, 0, 0);
     draw_stars();
+    {   // K85NY8: fireworks on 31 Dec
+        static int64_t ny_next = 0;
+        const int64_t ny_now = esp_timer_get_time() / 1000;
+        if (k85_ny_eve() && ny_now >= ny_next) {
+            ny_next = ny_now + 1800 + (int64_t)(rndf(0.0f, 1.0f) * 2200.0f);
+            spawn_burst((float)s_w * rndf(0.2f, 0.8f), (float)s_h * rndf(0.2f, 0.55f));
+        }
+    }
     draw_particles();
     draw_bursts();
     draw_texts(tm, date, name, info);

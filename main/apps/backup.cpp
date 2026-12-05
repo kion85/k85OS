@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 // k85OS settings backup: copies k85os_config.json to / from the SD card (Settings -> Backup).
 #include "backup.h"
 #include "config.h"
@@ -101,6 +102,7 @@ static bool bk_copy(const char *src, const char *dst, size_t *out_bytes) {
 static void bk_msg(const char *title, const char *l1, const char *l2, const char *l3, const char *hint) {
     const uint32_t bg = k85_get_bg();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextColor(k85_get_accent(), bg);
     M5.Display.setTextSize(2);
     M5.Display.setCursor(6, 6);

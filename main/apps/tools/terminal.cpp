@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "terminal.h"
 #include "esp_attr.h"
 #include "config.h"
@@ -34,6 +35,7 @@ static void terminal_draw(void) {
     uint32_t accent = k85_get_accent();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setCursor(4, 4);
     M5.Display.setTextColor(fg, bg);
@@ -135,6 +137,7 @@ static void terminal_show_output_scrollable(const char *raw_text) {
 
     auto redraw = [&]() {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, 2);

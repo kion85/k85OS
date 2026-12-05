@@ -1,3 +1,4 @@
+#include "../core/k85_ny.h"   // K85NY8
 #include <cstdio>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -313,6 +314,7 @@ void k85_lock_screen_loop(void) {
     while (true) {
         k85_input_update();
         k85_step_counter_update();
+        if (k85_ny_midnight_due()) { k85_wake_screen(); k85_lockfx_end(); k85_ny_show(); k85_lockfx_begin(); last_redraw = 0; }   // K85NY8
         if (k85_btn_a_pressed() || k85_btn_b_pressed()) k85_lockfx_button();   // K85FX2
         if (k85_voice_take_notify()) { k85_voice_flash_ready(); last_redraw = 0; }  // K85V:notify
         uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);

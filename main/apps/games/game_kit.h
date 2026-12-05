@@ -13,6 +13,7 @@
 #include "input.h"
 #include "power.h"
 #include "sound.h"
+#include "k85_fun.h"   // K85NY6
 
 namespace gk {
 
@@ -59,7 +60,15 @@ struct Canvas {
         cv.setPsram(true);
         ok = (cv.createSprite(W, H) != nullptr);
     }
-    void push() { cv.pushSprite(&M5.Display, 0, 0); }
+    void ny_garland() {   // K85NY6: blinking lights along the top edge (festive window only)
+        static const uint32_t gc[4] = {0xFF3030, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
+        const int ph = (int)((esp_timer_get_time() / 500000) & 1);
+        for (int x = 4, i = 0; x < W; x += 12, i++) cv.fillRect(x - 1, 0, 3, 2, ((i + ph) & 1) ? gc[i & 3] : 0x1B3B24);
+    }
+    void push() {
+        if (k85_festive()) ny_garland();
+        cv.pushSprite(&M5.Display, 0, 0);
+    }
 };
 
 static inline bool need(Canvas &c) {

@@ -527,7 +527,7 @@ static void draw_item(int i, bool sel, bool en)
     char line[40];
     line[0] = sel ? '>' : ' '; line[1] = ' '; line[2] = 0;
     scopy(line, 2, k_items[i]);
-    lcd_fill(4, y, 232, 16, b);
+    lcd_fill(4, y, 188, 16, b);   /* K85NY8: keep the tree area free */
     lcd_text(10, y, line, f, b, 2);
 }
 
@@ -545,12 +545,46 @@ static void draw_countdown(int sec)
 
 static void draw_battery(void);
 
+static void ny_lights_bl(int ph)   /* K85NY9: blinking garland and tree ornaments */
+{
+    static const uint16_t gc[4] = { RGB(0xFF3030), RGB(0xFFC83D), RGB(0x2EC4B6), RGB(0x7BD88F) };
+    static const signed char ob[7][3] = { {-8, -8, 0}, {6, -10, 1}, {-2, -15, 2}, {10, -8, 3}, {-7, -24, 1}, {5, -27, 0}, {-3, -36, 2} };
+    static const uint16_t oc[4] = { RGB(0xFF3030), RGB(0xFFC83D), RGB(0x4FC3F7), RGB(0xFF80C0) };
+    for (int x = 4, i = 0; x < K85_LCD_W; x += 12, i++) lcd_fill(x, 0, 3, 3, ((i + ph) & 1) ? gc[i & 3] : RGB(0x1B3B24));
+    for (int i = 0; i < 7; i++) lcd_fill(214 + ob[i][0] - 1, 121 + ob[i][1] - 1, 3, 3, ((i + ph) & 1) ? oc[(int)ob[i][2]] : RGB(0xC8C8D8));
+    lcd_fill(212, 68, 5, 5, ph ? RGB(0xFFE082) : RGB(0xFFC107));
+}
+
+static void ny_tree_bl(void)   /* K85NY8: Christmas tree to the right of the boot menu */
+{
+    const int cx = 214, by = 121;
+    int dy, hw;
+    for (dy = 0; dy <= 21; dy++) { hw = 15 * dy / 21; lcd_fill(cx - hw, by - 26 + dy, 2 * hw + 1, 1, RGB(0x1E7A3C)); }
+    for (dy = 0; dy <= 18; dy++) { hw = 12 * dy / 18; lcd_fill(cx - hw, by - 38 + dy, 2 * hw + 1, 1, RGB(0x25994A)); }
+    for (dy = 0; dy <= 15; dy++) { hw = 8 * dy / 15; lcd_fill(cx - hw, by - 48 + dy, 2 * hw + 1, 1, RGB(0x2FB85C)); }
+    lcd_fill(cx - 2, by - 5, 5, 6, RGB(0x6B4423));
+    static const signed char ob[7][3] = { {-8, -8, 0}, {6, -10, 1}, {-2, -15, 2}, {10, -8, 3}, {-7, -24, 1}, {5, -27, 0}, {-3, -36, 2} };
+    static const uint16_t oc[4] = { RGB(0xFF3030), RGB(0xFFC83D), RGB(0x4FC3F7), RGB(0xFF80C0) };
+    for (int i = 0; i < 7; i++) lcd_fill(cx + ob[i][0] - 1, by + ob[i][1] - 1, 3, 3, oc[(int)ob[i][2]]);
+    lcd_fill(cx - 2, by - 53, 5, 5, RGB(0xFFD54F));
+    {   /* K85NY9: snow around the tree and a drift under it (x >= 194 is never overwritten by the menu rows) */
+        static const unsigned char sn[10][2] = { {198,18}, {212,24}, {228,16}, {204,36}, {222,40}, {234,30}, {196,52}, {214,58}, {232,56}, {200,64} };
+        for (int i = 0; i < 10; i++) lcd_fill(sn[i][0], sn[i][1], 2, 2, RGB(0xFFFFFF));
+        lcd_fill(194, 122, 44, 3, RGB(0xEAF2FF));
+    }
+}
+
 static void draw_menu_static(void)
 {
     lcd_fill(0, 0, K85_LCD_W, K85_LCD_H, C_BG);
-    lcd_text(8, 3, s_lg_trip ? "CRASH LOOP x3: choose boot" : "k85OS boot loader", C_ACC, C_BG, 1);
+    {   /* K85NY5: garland along the top edge */
+        static const uint16_t ny_c[4] = { RGB(0xFF3030), RGB(0xFFC83D), RGB(0x2EC4B6), RGB(0x7BD88F) };
+        for (int ny_x = 4, ny_i = 0; ny_x < K85_LCD_W; ny_x += 12, ny_i++) lcd_fill(ny_x, 0, 3, 3, ny_c[ny_i & 3]);
+    }
+    lcd_text(8, 3, s_lg_trip ? "CRASH LOOP x3: choose boot" : "Happy New Year 2027!", C_ACC, C_BG, 1);
     lcd_fill(4, 12, 232, 1, C_GRAY);
     lcd_text(4, 126, "A=next B=select", C_GRAY, C_BG, 1);
+    ny_tree_bl();
     draw_battery();
 }
 
@@ -645,6 +679,7 @@ static int run_menu(int initial, bool wait_forever, int timeout_ms, const bool e
         esp_rom_delay_us(10000);
         ms += 10;
         if (ms % 3000 == 1500) draw_battery();
+        if (ms % 500 == 0) ny_lights_bl((ms / 500) & 1);   /* K85NY9 */
         bl_feed_wdt();
     }
 }

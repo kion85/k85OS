@@ -1,3 +1,4 @@
+#include "core/k85_ny.h"   // K85NY8
 // k85OS v4.1 — порт на ESP-IDF C++
 // Слой 4: core/rtc_ntp + steps/step_counter + core/device + system/system_info + system/logs_screen
 
@@ -170,6 +171,7 @@ extern "C" void app_main(void) {
     while (true) {
         k85_input_update();
         if (!k85_headless_active()) k85_step_counter_update();
+        if (k85_ny_midnight_due()) { k85_wake_screen(); k85_ny_show(); k85_menu_draw(); k85_btn_resync(); continue; }   // K85NY8
         if (k85_headless_bios_requested()) { k85_run_bios_menu(); k85_menu_draw(); k85_btn_resync(); continue; } // K85HL2
         { int tx_, ty_; if (k85_pointer_take(&tx_, &ty_)) { k85_wake_screen(); k85_menu_tap(tx_, ty_); k85_menu_draw(); k85_btn_resync(); continue; } } // K85PT1
         { int sc_ = k85_scroll_take(); if (sc_ != 0) { k85_wake_screen(); int n_ = sc_ > 6 ? 6 : (sc_ < -6 ? -6 : sc_); for (int i_ = 0; i_ < (n_ < 0 ? -n_ : n_); i_++) { if (n_ > 0) k85_menu_next(); else k85_menu_prev(); } continue; } } // K85PT2

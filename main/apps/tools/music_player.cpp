@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "music_player.h"
 #include "esp_attr.h"
 #include "common.h"
@@ -221,6 +222,7 @@ static void draw_player_screen(const char *fname, const WavInfo &wav, size_t pos
     int h = M5.Display.height();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
 
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(accent, bg);
@@ -508,6 +510,7 @@ static void draw_player_screen_mp3(const char *fname, double pos_sec, double tot
     int h = M5.Display.height();
 
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(accent, bg);
     M5.Display.setCursor(6, 6);

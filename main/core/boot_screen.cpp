@@ -169,6 +169,11 @@ static void draw_capybara_logo(int cx, int cy) {
         M5.Display.drawLine(ox, oy, ox + i * 3, oy - 9, orange_seg);
     }
     M5.Display.drawCircle(ox, oy, 10, orange_seg);
+    if (k85_festive()) {   // K85NY2: Santa hat on the boot logo
+        M5.Display.fillTriangle(cx - 20, cy - 24, cx + 20, cy - 24, cx + 8, cy - 54, 0xE63946);
+        M5.Display.fillRect(cx - 22, cy - 27, 44, 6, 0xFFFFFF);
+        M5.Display.fillCircle(cx + 8, cy - 54, 4, 0xFFFFFF);
+    }
 }
 
 #define K85_LOGO_DURATION_MS 1000
@@ -198,7 +203,14 @@ static void show_pre_boot_logo(const K85BootTheme &theme) {
         vTaskDelay(pdMS_TO_TICKS(K85_LOGO_DURATION_MS));
         return;
     }
+    k85_ny_snow();   // K85NY5
     draw_capybara_logo(W / 2, H / 2 - 10);
+    if (k85_festive()) {
+        M5.Display.setTextSize(1);
+        M5.Display.setTextColor(0xFF4040, theme.bg);
+        M5.Display.setCursor((W - 15 * 6) / 2, H - 14);
+        M5.Display.print("Happy New Year!");
+    }
 
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(theme.accent, theme.bg);
@@ -219,7 +231,7 @@ static void draw_boot_menu(int selected, int seconds_left) {
     uint32_t fg = s_boot_theme.fg;
     uint32_t accent = s_boot_theme.accent;
 
-    M5.Display.fillScreen(bg);
+    M5.Display.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     M5.Display.setTextSize(2);
     M5.Display.setTextColor(fg, bg);
     M5.Display.setCursor(10, 10);
@@ -262,7 +274,7 @@ static void draw_boot_menu_bios(int selected, int seconds_left) {
     uint32_t fg = 0xC0C0C0;
     uint32_t accent = 0xFFFFFF;
 
-    M5.Display.fillScreen(bg);
+    M5.Display.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(fg, bg);
     M5.Display.setCursor(4, 4);
@@ -300,7 +312,7 @@ static void draw_boot_menu_grub(int selected, int seconds_left) {
     uint32_t sel_bg = 0xFFFFFF;
     uint32_t sel_fg = 0x000000;
 
-    M5.Display.fillScreen(bg);
+    M5.Display.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     M5.Display.setTextSize(1);
     M5.Display.setTextColor(0x00AA00, bg);
     M5.Display.setCursor(4, 4);
@@ -338,7 +350,7 @@ static void draw_boot_menu_refind(int selected, int seconds_left) {
     uint32_t fg = 0xEEEEEE;
     uint32_t accent = 0x3399FF;
 
-    M5.Display.fillScreen(bg);
+    M5.Display.fillScreen(bg); k85_ny_scene_lite(); /* K85NY10 */
     int w = M5.Display.width();
     int h = M5.Display.height();
 

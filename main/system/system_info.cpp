@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 #include "system_info.h"
 #include "theme.h"
 #include "battery.h"
@@ -66,6 +67,7 @@ void k85_run_system_info(void) {
 
     while (true) {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(fg, bg);
 

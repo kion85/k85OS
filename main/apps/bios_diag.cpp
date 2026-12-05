@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY8
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -49,7 +50,7 @@ static Pal pal(void) {
 
 static void draw_frame(const char *title, const Pal &p) {
     auto &d = M5.Display;
-    d.fillScreen(p.bg);
+    d.fillScreen(p.bg); k85_ny_scene();   // K85NY8
     d.setTextSize(1);
     d.setTextColor(p.accent, p.bg);
     d.setCursor(6, 4);

@@ -1,3 +1,4 @@
+#include "../../core/k85_fun.h"   // K85NY9
 #include "gpio_control.h"
 #include "theme.h"
 #include "battery.h"
@@ -39,6 +40,7 @@ void k85_run_gpio_test(void) {
 
     auto draw = [&]() {
         M5.Display.fillScreen(bg);
+        k85_ny_scene_lite();   // K85NY9
         M5.Display.setTextSize(1);
         M5.Display.setTextColor(accent, bg);
         M5.Display.setCursor(4, 2);

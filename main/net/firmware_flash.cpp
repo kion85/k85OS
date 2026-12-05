@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 #include "firmware_flash.h"
 #include "esp_attr.h"
@@ -609,6 +610,7 @@ static void tp_wait_ab(void) {
 static void tp_screen(const char *text) {
     uint32_t bg = k85_get_bg();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextSize(1);
     M5.Display.setTextWrap(true);
     M5.Display.setTextColor(0xFFFFFF, bg);

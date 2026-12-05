@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY9
 // k85OS USB drive: the SD card is exposed to the computer as a USB flash drive (TinyUSB MSC).
 // While active the stick does not touch the card; A+B ejects, shuts USB down and restarts.
 #include "usb_drive.h"
@@ -60,6 +61,7 @@ static void ud_sd_unmount(sdmmc_card_t *card) {
 static void ud_msg(const char *title, const char *l1, const char *l2, const char *l3, const char *hint) {
     const uint32_t bg = k85_get_bg();
     M5.Display.fillScreen(bg);
+    k85_ny_scene_lite();   // K85NY9
     M5.Display.setTextColor(k85_get_accent(), bg);
     M5.Display.setTextSize(2);
     M5.Display.setCursor(6, 6);
