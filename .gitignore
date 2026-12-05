@@ -76,3 +76,16 @@ sdkconfig.keep
 *.lb1bak
 
 *.pm1bak
+
+*.free1bak
+
+*.free2bak
+
+*.ny1bak
+
+*.ny2bak
+
+*.ny3bak
+
+*.ny4bak
+gen_ota_keys.py
