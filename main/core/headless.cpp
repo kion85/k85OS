@@ -172,6 +172,13 @@ bool k85_headless_pre(void) {
     int mode = hl_mode();
     // K85HLTOG1: hold A+B at power-on for 3 s = switch the web mode on / off. Two rising beeps = ON, two falling beeps = OFF.
     // The choice is saved. Switching ON also opens the AP for this boot (an escape when the AP password is forgotten).
+    if (!g_config.setup_completed) {   // K85HLTOG2: fresh or formatted stick: one beep, then 4 s to press A+B
+        if (!g_config.sound_muted) M5.Speaker.tone(1200.0f, 80);
+        for (int i = 0; i < 80; i++) {
+            if (gpio_get_level((gpio_num_t)HL_GPIO_A) == 0 && gpio_get_level((gpio_num_t)HL_GPIO_B) == 0) break;
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+    }
     if (gpio_get_level((gpio_num_t)HL_GPIO_A) == 0 && gpio_get_level((gpio_num_t)HL_GPIO_B) == 0) {
         bool held = true;
         for (int i = 0; i < 60 && held; i++) {
