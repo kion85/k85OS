@@ -66,6 +66,17 @@ static inline void k85_ny_lights_gfx(lgfx::LovyanGFX &d) {
     const int w = d.width();
     for (int x = 4, i = 0; x < w; x += 12, i++) d.fillRect(x - 1, 0, 3, 3, ((i + ph) & 1) ? gc[i & 3] : 0x1B3B24);
 }
+// K85NY11: Santa hat on top of a menu icon (cx, cy = icon centre, r = icon radius)
+static inline void k85_ny_hat(int cx, int cy, int r) {
+    if (!k85_festive()) return;
+    auto &d = M5.Display;
+    const int hw = (r < 6 ? 6 : r) * 2 / 3 + 2;
+    const int by = cy - r + 2;
+    const int bh = (r < 8) ? 2 : 3;
+    d.fillTriangle(cx - hw, by, cx + hw, by, cx + hw / 2 + 2, by - hw, 0xE63946);
+    d.fillRect(cx - hw - 1, by, 2 * hw + 3, bh, 0xFFFFFF);
+    d.fillCircle(cx + hw / 2 + 2, by - hw, (r < 8) ? 1 : 2, 0xFFFFFF);
+}
 static inline bool k85_ny_eve(void) {
     if (!k85_festive()) return false;
     time_t n = time(nullptr);

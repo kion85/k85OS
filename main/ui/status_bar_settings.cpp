@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY11
 #include "../core/k85_fun.h"   // K85NY9
 #include "status_bar_settings.h"
 #include "common.h"
@@ -57,7 +58,9 @@ static void sb_value_str(char *out, size_t out_size, int i) {
 }
 
 // Иконки для Grid / List+Icons режимов.
-static void draw_sb_icon(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col) {
+static void draw_sb_icon_base(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col);
+static void draw_sb_icon(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col) { draw_sb_icon_base(cx, cy, r, name, col, bg_col); k85_ny_hat(cx, cy, r); }   // K85NY11
+static void draw_sb_icon_base(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col) {
     auto &d = M5.Display;
     if (!strcmp(name, "Battery %")) {
         d.drawRect(cx - r, cy - r/2, r * 2 - 2, r, col);

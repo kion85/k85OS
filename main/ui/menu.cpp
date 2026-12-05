@@ -117,7 +117,9 @@ void k85_menu_init(void) {
     s_scroll_offset = 0;
 }
 
-static void draw_menu_icon(int cx, int cy, int r, const char *name, uint32_t col) {
+static void draw_menu_icon_base(int cx, int cy, int r, const char *name, uint32_t col);
+static void draw_menu_icon(int cx, int cy, int r, const char *name, uint32_t col) { draw_menu_icon_base(cx, cy, r, name, col); k85_ny_hat(cx, cy, r); }   // K85NY11
+static void draw_menu_icon_base(int cx, int cy, int r, const char *name, uint32_t col) {
     auto &d = M5.Display;
     if (!strcmp(name, "Low tone") || !strcmp(name, "High tone") || !strcmp(name, "Both tones")) {
         d.fillRect(cx - r, cy - r/2, r/2, r, col);

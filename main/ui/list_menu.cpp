@@ -52,6 +52,7 @@ static inline void draw_item_icon(K85IconDrawFn icon_fn, int cx, int cy, int r,
                                    const char *label, uint32_t col, uint32_t bg_col) {
     if (icon_fn) icon_fn(cx, cy, r, label, col, bg_col);
     else draw_generic_icon(cx, cy, r, label, col, bg_col);
+    k85_ny_hat(cx, cy, r);   // K85NY11
 }
 
 static void format_label(char *out, size_t out_size, const char *item,

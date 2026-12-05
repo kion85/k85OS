@@ -1,3 +1,4 @@
+#include "../core/k85_fun.h"   // K85NY11
 #include "../core/k85_fun.h"   // K85NY9
 #include "k85os_menu.h"
 #include "esp_attr.h"
@@ -472,7 +473,9 @@ static void draw_uefi_border(void) {
 }
 
 // idx соответствует k85_bios_labels[idx] — уникальная иконка на каждый из 21 пункта.
-static void draw_bios_icon(int idx, int cx, int cy, int r, uint32_t col) {
+static void draw_bios_icon_base(int idx, int cx, int cy, int r, uint32_t col);
+static void draw_bios_icon(int idx, int cx, int cy, int r, uint32_t col) { draw_bios_icon_base(idx, cx, cy, r, col); k85_ny_hat(cx, cy, r); }   // K85NY11
+static void draw_bios_icon_base(int idx, int cx, int cy, int r, uint32_t col) {
     auto &d = M5.Display;
     switch (idx) {
         case 0: // WiFi module

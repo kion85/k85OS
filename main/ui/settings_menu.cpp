@@ -121,7 +121,9 @@ static void settings_value_str(char *out, size_t out_size, int idx) {
 }
 
 // Иконки для Grid / List+Icons режимов Settings.
-static void draw_settings_icon(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col) {
+static void draw_settings_icon_base(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col);
+static void draw_settings_icon(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col) { draw_settings_icon_base(cx, cy, r, name, col, bg_col); k85_ny_hat(cx, cy, r); }   // K85NY11
+static void draw_settings_icon_base(int cx, int cy, int r, const char *name, uint32_t col, uint32_t bg_col) {
     auto &d = M5.Display;
     if (!strcmp(name, "Theme")) {
         d.fillCircle(cx, cy, r, col);
