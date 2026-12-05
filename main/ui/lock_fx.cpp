@@ -527,7 +527,7 @@ static void draw_rain_column(const P &p, uint32_t base) {
 
 static void draw_particles(void) {
     M5Canvas &g = *s_fx;
-    bool override = g_config.lock_particle_color != 0xFFFFFFFF;
+    bool override = g_config.lock_particle_color != 0xFFFFFFFF && !(k85_festive() && !strcmp(s_scene.name, "Snow"));   // K85NY14: festive snow is always white
     float h = (float)s_h;
     for (int i = 0; i < s_np; i++) {
         const P &p = s_p[i];
