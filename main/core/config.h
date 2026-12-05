@@ -121,7 +121,8 @@ typedef struct {
     char mqtt_password[64];
 
     int font_idx; // 0=Classic 1=Font2 2=Mono 3=Sans 4=Serif
-    bool ny_theme_done;   // K85NY13: the festive theme was applied once
+    bool ny_theme_done;
+    int ny_prev_theme;   // K85NY15: the theme that was active before the New Year theme (-1 = none)   // K85NY13: the festive theme was applied once
     int ny_mode;  // K85NY5: 0=Auto (1 Dec - 10 Jan) 1=On 2=Off
 
     bool setup_completed; // false у нового устройства - показываем мастер первоначальной настройки

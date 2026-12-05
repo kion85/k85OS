@@ -82,6 +82,7 @@ int k85_status_bar_draw(void) {
         if (flags & SB_BIT_DATE) {
             if (k85_is_ntp_synced()) append("%s%s", used ? " " : "", k85_get_date_str());
         }
+        if (k85_ny_night()) append("%s%s", used ? " " : "", "Happy New Year!");   // K85NY15
         if (flags & SB_BIT_UPTIME) {
             append("%s%s", used ? " " : "", k85_get_uptime_str());
         }

@@ -350,8 +350,8 @@ static void send_resp(int fd, const char *status, const char *ctype, const void 
     if (!no_body) n += snprintf(h + n, sizeof(h) - n, "Content-Length: %u\r\n", (unsigned)len);
     n += snprintf(h + n, sizeof(h) - n, "Cache-Control: no-store\r\nConnection: %s\r\nX-J: %d\r\nX-P: %d\r\n%s\r\n", s_keep ? "keep-alive" : "close", k85_joy_wanted() ? 1 : 0, k85_pad_wanted() ? 1 : 0, extra ? extra : "");
     if (n > (int)sizeof(h) - 1) n = (int)sizeof(h) - 1;  // K85FIX4: a long "extra" header was truncated, n then pointed past the buffer
-    send_all(fd, h, (size_t)n);
-    if (len && !no_body) send_all(fd, body, len);
+    if (!send_all(fd, h, (size_t)n)) { s_keep = false; return; }   // K85NY15: a dead connection is closed at once
+    if (len && !no_body && !send_all(fd, body, len)) s_keep = false;
 }
 static void send_json(int fd, const char *j) { send_resp(fd, "200 OK", "application/json", j, strlen(j), nullptr); }
 static void send_err(int fd, const char *status, const char *msg) { send_resp(fd, status, "text/plain", msg, strlen(msg), nullptr); }
@@ -502,6 +502,9 @@ if(!N){N=(Math.random().toString(36)+'00000000').slice(2,10)+Date.now().toString
 var T=null,V=0,LR=0,swap=localStorage.k85s==='1';
 var cv=document.getElementById('c'),cx=cv.getContext('2d'),mm=document.getElementById('m'),tt=document.getElementById('t'),gg=document.getElementById('g'),pp=document.getElementById('p');
 var px=null,PW=0,PH=0,tto=null;
+var IDLE=0,FAIL=0,DY0=0,DY1=1e9;/*K85NY15*/
+['pointerdown','touchstart','mousedown','wheel','keydown'].forEach(function(e){addEventListener(e,function(){IDLE=0},true)});
+(function(){var D=new Date(),m=D.getMonth();if(m==11||(m==0&&D.getDate()<=10)){document.title='k85OS \uD83C\uDF84';var l=document.createElement('link');l.rel='icon';l.href='data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>\uD83C\uDF84</text></svg>");document.head.appendChild(l)}})();
 var lut=new Uint32Array(65536);
 for(var q=0;q<65536;q++){var r5=((q>>11)&31)*255/31|0,g6=((q>>5)&63)*255/63|0,b5=(q&31)*255/31|0;lut[q]=(255<<24)|(b5<<16)|(g6<<8)|r5}
 function msg(s){mm.style.display=s?'block':'none';mm.textContent=s||''}
@@ -515,7 +518,16 @@ async function auth(){
  }catch(e){msg('нет связи со стиком')}
  setTimeout(auth,1000);
 }
-function render(nw,nh,r){
+function k85render(nw,nh,r){
+ var sw=(r&1)?nh:nw,sh=(r&1)?nw:nh,full=false;
+ if(cv.width!==sw||cv.height!==sh){cv.width=sw;cv.height=sh;full=true}
+ cv.style.display='block';
+ if(!window.k85im||k85im.width!==sw||k85im.height!==sh){window.k85im=cx.createImageData(sw,sh);window.k85d=new Uint32Array(k85im.data.buffer);full=true}
+ var im=k85im,d=k85d,f=((1<<r)&0x96)!==0,a=full?0:Math.max(0,DY0),b=full?nh-1:Math.min(DY1,nh-1);
+ for(var by=a;by<=b;by++){var o=by*nw;for(var bx=0;bx<nw;bx++){var p=px[o+bx];if(swap)p=((p&255)<<8)|(p>>8);var X,Y;if(r&1){Y=f?sh-1-bx:bx;X=(r&2)?sw-1-by:by}else{X=(r&2)?sw-1-bx:bx;Y=f?sh-1-by:by}d[Y*sw+X]=lut[p]}}
+ var rx=0,ry=0,rw=sw,rh=sh;
+ if(!full&&b>=a){if(r&1){rx=(r&2)?sw-1-b:a;rw=b-a+1}else{ry=f?sh-1-b:a;rh=b-a+1}}
+ cx.putImageData(im,0,0,rx,ry,rw,rh);DY0=0;DY1=1e9}function render(nw,nh,r){k85render(nw,nh,r)}function render_old(nw,nh,r){
  var sw=(r&1)?nh:nw,sh=(r&1)?nw:nh;
  if(cv.width!==sw||cv.height!==sh){cv.width=sw;cv.height=sh}
  cv.style.display='block';
@@ -537,27 +549,27 @@ function apply(a,nw,nh,r,enc,y0,y1){
  var base=y0*nw,i=base,end=(y1+1)*nw;
  if(enc){var o=0;while(o+2<a.length&&i<end){var c=a[o],v=(a[o+1]<<8)|a[o+2];o+=3;while(c--&&i<end)px[i++]=v}}
  else{for(;i<end;i++){var k=(i-base)*2;px[i]=(a[k]<<8)|a[k+1]}}
- LR=r;render(nw,nh,r);
+ LR=r;DY0=y0;DY1=y1;render(nw,nh,r);
 }
 async function loop(){
  while(T){
-  var dly=60,ac=new AbortController(),tm=setTimeout(function(){ac.abort()},5000);
+  if(document.hidden){await new Promise(function(s){setTimeout(s,700)});continue}var dly=IDLE<6?60:(IDLE<25?120:220),ac=new AbortController(),tm=setTimeout(function(){ac.abort()},8000);
   try{
    var r=await fetch('/api/f?t='+T+'&v='+V,{signal:ac.signal});
    var buf=null;
-   if(r.status===200)buf=await r.arrayBuffer();
+   if(r.status===200)buf=await r.arrayBuffer();FAIL=0;
    clearTimeout(tm);
    if(r.headers.get('X-J')!==null)setJoy(r.headers.get('X-J')==='1');
     if(r.headers.get('X-P')!==null){padWant=r.headers.get('X-P')==='1';padSet(padWant&&PM!=='off')}
     if(r.status===401){padSet(false);setJoy(false);T=null;cv.style.display='none';gg.style.display='none';pp.style.display='none';auth();return}
    if(buf){
     var h=function(n){return +r.headers.get(n)};
-    V=h('X-V');
+    V=h('X-V');IDLE=0;
     apply(new Uint8Array(buf),h('X-W'),h('X-H'),h('X-R'),r.headers.get('X-E')==='1',h('X-Y0'),h('X-Y1'));
     dly=10;
    }
-  }catch(e){clearTimeout(tm);msg('связь потеряна');T=null;auth();return}
-  await new Promise(function(s){setTimeout(s,dly)});
+  }catch(e){clearTimeout(tm);if(++FAIL<4){await new Promise(function(s){setTimeout(s,400*FAIL)});continue}FAIL=0;msg('связь потеряна');T=null;auth();return}
+  if(!buf)IDLE++;if(dly<=10)await new Promise(function(s){setTimeout(s,dly)});else for(var w=0;w<dly&&IDLE>0;w+=40)await new Promise(function(s){setTimeout(s,Math.min(40,dly-w))});
  }
 }
 function api(path,cb){fetch(path+(path.indexOf('?')<0?'?':'&')+'t='+T).then(cb||function(){}).catch(function(){})}
@@ -745,7 +757,7 @@ static void h_frame(int fd, const char *q) {
 
     size_t rl = rle_encode(s_prev + off, bytes / 2, s_rle, bytes);
     bool use = rl && rl < bytes;
-    s_gap = ((use ? rl : bytes) > 24000) ? 130000 : 70000;   // 14 fps for small updates, ~8 fps for big frames
+    { const size_t sz_ = use ? rl : bytes; s_gap = sz_ > 24000 ? 130000 : (sz_ > 6000 ? 70000 : 45000); }   // 14 fps for small updates, ~8 fps for big frames
     snprintf(ex, sizeof(ex), "X-V: %u\r\nX-W: %d\r\nX-H: %d\r\nX-R: %d\r\nX-E: %d\r\nX-Y0: %d\r\nX-Y1: %d\r\n",
              (unsigned)s_prev_hash, s_nw, s_nh, rot, use ? 1 : 0, y0, y1);
     if (use) send_resp(fd, "200 OK", "application/octet-stream", s_rle, rl, ex);
@@ -1178,7 +1190,7 @@ static void hl_task(void *arg) {
                     }
                     struct timeval t1 = {1, 0};
                     setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &t1, sizeof(t1));
-                    struct timeval t2 = {3, 0};
+                    struct timeval t2 = {2, 0};
                     setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &t2, sizeof(t2));
                     int one = 1;
                     setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));

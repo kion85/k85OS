@@ -77,6 +77,14 @@ static inline void k85_ny_hat(int cx, int cy, int r) {
     d.fillRect(cx - hw - 1, by, 2 * hw + 3, bh, 0xFFFFFF);
     d.fillCircle(cx + hw / 2 + 2, by - hw, (r < 8) ? 1 : 2, 0xFFFFFF);
 }
+// K85NY15: New Year night (31 Dec and 1 Jan): the greeting in the status bar
+static inline bool k85_ny_night(void) {
+    if (!k85_festive()) return false;
+    time_t n = time(nullptr);
+    struct tm t;
+    localtime_r(&n, &t);
+    return t.tm_year + 1900 >= 2024 && ((t.tm_mon == 11 && t.tm_mday == 31) || (t.tm_mon == 0 && t.tm_mday == 1));
+}
 static inline bool k85_ny_eve(void) {
     if (!k85_festive()) return false;
     time_t n = time(nullptr);

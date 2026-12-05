@@ -634,6 +634,12 @@ static void draw_texts(const char *tm, const char *date, const char *name, const
     g.setTextColor(0xFFFFFF);
     g.setCursor((w - (int)strlen(tm) * 18) / 2, h / 2 - 35);
     g.print(tm);
+    if (k85_festive()) {   // K85NY15: Santa hat over the first digit of the clock
+        const int hx = (w - (int)strlen(tm) * 18) / 2 + 9, hy = h / 2 - 33;
+        g.fillTriangle(hx - 9, hy, hx + 9, hy, hx + 5, hy - 16, 0xE63946);
+        g.fillRect(hx - 10, hy, 21, 4, 0xFFFFFF);
+        g.fillCircle(hx + 5, hy - 16, 3, 0xFFFFFF);
+    }
     g.setTextSize(1);
     if (date) {
         g.setTextColor(0xBBBBBB);

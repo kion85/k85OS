@@ -8,6 +8,7 @@
 #include "power.h"
 #include "sound.h"
 #include "config.h"
+#include "theme.h"
 #include "../ui/list_menu.h"
 
 #include "M5Unified.h"
@@ -23,6 +24,29 @@
 #include <ctime>
 #include <unistd.h>
 
+// K85NY15: automatic New Year theme: switched on once in the festive season, the old theme comes back afterwards
+static inline void k85_ny_theme_tick(void) {
+    time_t n = time(nullptr);
+    struct tm t;
+    localtime_r(&n, &t);
+    const bool clock_ok = (t.tm_year + 1900) >= 2025;
+    if (k85_festive()) {
+        if (clock_ok && !g_config.ny_theme_done && g_config.ny_mode != 2) {
+            g_config.ny_prev_theme = g_config.theme_idx;
+            g_config.theme_idx = K85_THEME_NY_IDX;
+            g_config.ny_theme_done = true;
+            k85_config_save();
+        }
+    } else if (clock_ok && g_config.ny_theme_done) {
+        if (g_config.theme_idx == K85_THEME_NY_IDX) {
+            const int p = g_config.ny_prev_theme;
+            g_config.theme_idx = (p >= 0 && p != K85_THEME_NY_IDX && p < k85_theme_count()) ? p : 0;
+        }
+        g_config.ny_theme_done = false;
+        g_config.ny_prev_theme = -1;
+        k85_config_save();
+    }
+}
 struct k85_ny_part_t { float x, y, vx, vy, life, max; uint32_t col; };
 struct k85_ny_rocket_t { float x, y, ty; uint32_t col; bool on; };
 

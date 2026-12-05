@@ -107,7 +107,8 @@ extern "C" void app_main(void) {
     PostReport post_report;
     k85_post_report_check(post_report, PostCode::LITTLEFS_MOUNT_FAIL, true);
     k85_themes_load_custom();
-    if (!g_config.ny_theme_done && g_config.ny_mode != 2 && k85_festive()) {   // K85NY13: switch to the New Year theme once, after that the user chooses freely
+    k85_ny_theme_tick();   // K85NY15: replaces the one-shot block below
+    if (false) {   // K85NY13: switch to the New Year theme once, after that the user chooses freely
         g_config.theme_idx = K85_THEME_NY_IDX;
         g_config.ny_theme_done = true;
         k85_config_save();
@@ -182,6 +183,7 @@ extern "C" void app_main(void) {
         { int sc_ = k85_scroll_take(); if (sc_ != 0) { k85_wake_screen(); int n_ = sc_ > 6 ? 6 : (sc_ < -6 ? -6 : sc_); for (int i_ = 0; i_ < (n_ < 0 ? -n_ : n_); i_++) { if (n_ > 0) k85_menu_next(); else k85_menu_prev(); } continue; } } // K85PT2
 
         int64_t now_sb_us = esp_timer_get_time();
+        { static int64_t nyt = 0; if (now_sb_us >= nyt) { nyt = now_sb_us + 60000000; const int old_th = g_config.theme_idx; k85_ny_theme_tick(); if (g_config.theme_idx != old_th) k85_menu_draw(); } }   // K85NY15
         { static int64_t lb_next = 0; static int lb_lvl = 100;   // K85LB1: low battery beep (15% and 5%), only when not charging and not muted
           if (now_sb_us >= lb_next) { lb_next = now_sb_us + 30000000; int b = k85_get_battery(); bool chg = ((int)M5.Power.isCharging() == 1);
             if (chg || b > 20) lb_lvl = 100;

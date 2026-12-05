@@ -71,8 +71,12 @@ static void draw_capybara(int ox, int oy) {
     d.fillCircle(ox + 15, oy + 16, 1, 0x000000);                      // eye
     d.fillCircle(ox + 22, oy + 12, 3, brown);                         // ear
     d.fillCircle(ox + 22, oy + 12, 1, dark);
-    d.fillCircle(ox + 14, oy + 9, 3, 0xFF9A1F);                       // yuzu on the head
-    d.fillRect(ox + 14, oy + 5, 2, 3, 0x3CB043);                      // leaf
+    if (k85_festive()) {   // K85NY15: Santa hat instead of the yuzu
+        d.fillTriangle(ox + 6, oy + 11, ox + 24, oy + 11, ox + 20, oy + 1, 0xE63946);
+        d.fillRect(ox + 5, oy + 10, 20, 3, 0xFFFFFF);
+        d.fillCircle(ox + 21, oy + 1, 2, 0xFFFFFF);
+    } else d.fillCircle(ox + 14, oy + 9, 3, 0xFF9A1F);                       // yuzu on the head
+    if (!k85_festive()) d.fillRect(ox + 14, oy + 5, 2, 3, 0x3CB043);                      // leaf
 }
 
 static void kf_build(void) {
