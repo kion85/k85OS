@@ -107,6 +107,11 @@ extern "C" void app_main(void) {
     PostReport post_report;
     k85_post_report_check(post_report, PostCode::LITTLEFS_MOUNT_FAIL, true);
     k85_themes_load_custom();
+    if (!g_config.ny_theme_done && g_config.ny_mode != 2 && k85_festive()) {   // K85NY13: switch to the New Year theme once, after that the user chooses freely
+        g_config.theme_idx = K85_THEME_NY_IDX;
+        g_config.ny_theme_done = true;
+        k85_config_save();
+    }
     k85_log("Config loaded");
     k85_log("HEAPDBG config: int=%u big=%u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     k85_tr_install(); // K85RU2: Russian phrase translator for every screen

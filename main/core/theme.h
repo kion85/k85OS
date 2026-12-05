@@ -11,7 +11,9 @@ typedef struct {
     const char *batt_icon;  // "bar" | "bolt"
 } k85_theme_t;
 
-#define K85_THEME_COUNT 5
+#define K85_THEME_COUNT 7   // K85NY13: + New Year, Red
+#define K85_THEME_NY_IDX 5
+#define K85_THEME_RED_IDX 6
 
 extern const k85_theme_t k85_themes[K85_THEME_COUNT];
 
