@@ -88,8 +88,8 @@ extern "C" void app_main(void) {
         M5.Display.println("A = restart");
         while (true) {
             k85_input_update();
-            if (k85_btn_a_is_down()) esp_restart();
-            if (k85_btn_b_is_down()) { fs_ok = k85_fs_format_and_mount(); break; }
+            if (k85_btn_a_is_down() && !k85_btn_b_is_down()) esp_restart();   // K85BOOT1: A+B together do nothing
+            if (k85_btn_b_is_down() && !k85_btn_a_is_down()) { fs_ok = k85_fs_format_and_mount(); break; }   // K85BOOT1: format only with B alone
             vTaskDelay(pdMS_TO_TICKS(30));
         }
     }
