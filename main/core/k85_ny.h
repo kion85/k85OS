@@ -21,6 +21,7 @@
 #include <cstring>
 #include <cmath>
 #include <ctime>
+#include <unistd.h>
 
 struct k85_ny_part_t { float x, y, vx, vy, life, max; uint32_t col; };
 struct k85_ny_rocket_t { float x, y, ty; uint32_t col; bool on; };
@@ -260,9 +261,11 @@ static inline void k85_ny_menu(void) {
     while (true) {
         char l0[32];
         snprintf(l0, sizeof(l0), "Mode: %s", g_config.ny_mode == 1 ? "ON" : (g_config.ny_mode == 2 ? "OFF" : "Auto"));
-        const char *items[] = { l0, "Play show now", "Back" };
-        int i = k85_run_list_menu("NEW YEAR", items, 3, nullptr);
-        if (i < 0 || i == 2) return;
+        const bool dev = (access("/littlefs/ny_test", F_OK) == 0);   // K85NY12: the test item is hidden unless this file exists
+        const char *items[3] = { l0, dev ? "Play show now" : "Back", "Back" };
+        const int cnt = dev ? 3 : 2;
+        int i = k85_run_list_menu("NEW YEAR", items, cnt, nullptr);
+        if (i < 0 || i == cnt - 1) return;
         if (i == 0) { g_config.ny_mode = (g_config.ny_mode + 1) % 3; k85_config_save(); }
         else k85_ny_show();
     }
