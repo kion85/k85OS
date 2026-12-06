@@ -125,8 +125,8 @@ inline void k85_ny_show(void) {
     }
 
     auto rnd = []() { return (float)(esp_random() & 0xFFFF) / 65535.0f; };
-    static const uint32_t pal[6] = { 0xFF3030, 0xFFC83D, 0x4FC3F7, 0xFF80C0, 0x7BD88F, 0xFFFFFF };
-    static const uint32_t tcol[3] = { 0xFFD54F, 0xFF6B6B, 0x7BD88F };
+    static const uint32_t pal[6] = { (uint32_t)0xFF3030, (uint32_t)0xFFC83D, (uint32_t)0x4FC3F7, (uint32_t)0xFF80C0, (uint32_t)0x7BD88F, (uint32_t)0xFFFFFF };
+    static const uint32_t tcol[3] = { (uint32_t)0xFFD54F, (uint32_t)0xFF6B6B, (uint32_t)0x7BD88F };
     static const uint16_t tune[][2] = {
         {330,210},{330,210},{330,420},{330,210},{330,210},{330,420},
         {330,210},{392,210},{262,315},{294,105},{330,840},
@@ -149,7 +149,7 @@ inline void k85_ny_show(void) {
     };
     auto tx = [&](int x, int y, const char *s, uint32_t col, int sz) {
         cv.setTextSize(sz);
-        cv.setTextColor(0x000000);
+        cv.setTextColor((uint32_t)0x000000);
         cv.setCursor(x + 1, y + 1);
         cv.print(s);
         cv.setTextColor(col);
@@ -162,10 +162,10 @@ inline void k85_ny_show(void) {
         char yl[16];
         snprintf(yl, sizeof(yl), "%d!", yr);
         tx((W - 14 * 6 * s1) / 2, 12, "HAPPY NEW YEAR", tcol[(int)(t * 2.0f) % 3], s1);
-        tx((W - (int)strlen(yl) * 6 * s2) / 2, 12 + 8 * s1 + 4, yl, 0xFFFFFF, s2);
+        tx((W - (int)strlen(yl) * 6 * s2) / 2, 12 + 8 * s1 + 4, yl, (uint32_t)0xFFFFFF, s2);
     };
     auto ground = [&]() {
-        cv.fillRect(0, H - 4, W, 4, 0xEAF2FF);
+        cv.fillRect(0, H - 4, W, 4, (uint32_t)0xEAF2FF);
         k85_ny_tree(cv, W - 24, H - 6);
     };
 
@@ -216,12 +216,12 @@ inline void k85_ny_show(void) {
             if (rk[i].y <= rk[i].ty) { rk[i].on = false; burst(rk[i].x, rk[i].y, (k85_headless_active() ? 12 : 26) + (int)(rnd() * 8.0f), rk[i].col); }
         }
 
-        cv.fillScreen(0x050A1A);
+        cv.fillScreen((uint32_t)0x050A1A);
         ground();
         for (int i = 0; i < 3; i++) {
             if (!rk[i].on) continue;
-            cv.fillRect((int)rk[i].x, (int)rk[i].y, 2, 3, 0xFFFFFF);
-            cv.drawFastVLine((int)rk[i].x, (int)rk[i].y + 3, 6, 0x907030);
+            cv.fillRect((int)rk[i].x, (int)rk[i].y, 2, 3, (uint32_t)0xFFFFFF);
+            cv.drawFastVLine((int)rk[i].x, (int)rk[i].y + 3, 6, (uint32_t)0x907030);
         }
         for (int i = 0; i < NP; i++) {
             k85_ny_part_t &q = ps[i];
@@ -245,11 +245,11 @@ inline void k85_ny_show(void) {
                 const int y = cbot - off + i * LH;
                 if (!L[i][0] || y < ctop - 16 || y > cbot) continue;
                 const int sz = (i == 3) ? 2 : 1;
-                uint32_t col = 0xFFFFFF;
-                if (i == 0) col = 0x9CCBFF;
-                else if (i == 3 || i == 16) col = 0xFFD54F;
-                else if (i == 5) col = 0xFF6B6B;
-                else if (i == 8) col = 0x7BD88F;
+                uint32_t col = (uint32_t)0xFFFFFF;
+                if (i == 0) col = (uint32_t)0x9CCBFF;
+                else if (i == 3 || i == 16) col = (uint32_t)0xFFD54F;
+                else if (i == 5) col = (uint32_t)0xFF6B6B;
+                else if (i == 8) col = (uint32_t)0x7BD88F;
                 tx((W - k85_u8len(L[i]) * 6 * sz) / 2, y, L[i], col, sz);
             }
         }
@@ -260,13 +260,13 @@ inline void k85_ny_show(void) {
 
     k85_speaker_stop();
     if (!aborted) {   // finale: the capybara in the festive hat
-        cv.fillScreen(0x050A1A);
+        cv.fillScreen((uint32_t)0x050A1A);
         ground();
         title(1.0f);
         cv.pushSprite(&M5.Display, 0, 0);
         const int ox = W / 2 - 27, oy = ctop + 2;
         for (int k = 0; k < 14; k++) {
-            M5.Display.fillRect(ox - 2, oy - 3, 62, 48, 0x050A1A);
+            M5.Display.fillRect(ox - 2, oy - 3, 62, 48, (uint32_t)0x050A1A);
             k85_draw_capybara(ox, oy, (k % 7) == 6);
             k85_input_update();
             if (k85_ab_held(500)) { k85_wait_ab_release(); break; }

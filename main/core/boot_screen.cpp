@@ -207,7 +207,7 @@ static void show_pre_boot_logo(const K85BootTheme &theme) {
     draw_capybara_logo(W / 2, H / 2 - 10);
     if (k85_festive()) {
         M5.Display.setTextSize(1);
-        M5.Display.setTextColor(0xFF4040, theme.bg);
+        M5.Display.setTextColor((uint32_t)0xFF4040, theme.bg);
         M5.Display.setCursor((W - 15 * 6) / 2, H - 14);
         M5.Display.print("Happy New Year!");
     }

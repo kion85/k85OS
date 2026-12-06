@@ -21,14 +21,14 @@ static inline bool k85_festive(void) {
 // K85NY8: festive scene (tree, snow, snow drift), drawn over the screen background; Dec 31 check
 static inline void k85_ny_tree(lgfx::LovyanGFX &d, int cx, int by) {
     const int ph = (int)((esp_timer_get_time() / 500000) & 1);
-    d.fillRect(cx - 2, by - 5, 5, 6, 0x6B4423);
-    d.fillTriangle(cx - 15, by - 5, cx + 15, by - 5, cx, by - 26, 0x1E7A3C);
-    d.fillTriangle(cx - 12, by - 20, cx + 12, by - 20, cx, by - 38, 0x25994A);
-    d.fillTriangle(cx - 8, by - 33, cx + 8, by - 33, cx, by - 48, 0x2FB85C);
+    d.fillRect(cx - 2, by - 5, 5, 6, (uint32_t)0x6B4423);
+    d.fillTriangle(cx - 15, by - 5, cx + 15, by - 5, cx, by - 26, (uint32_t)0x1E7A3C);
+    d.fillTriangle(cx - 12, by - 20, cx + 12, by - 20, cx, by - 38, (uint32_t)0x25994A);
+    d.fillTriangle(cx - 8, by - 33, cx + 8, by - 33, cx, by - 48, (uint32_t)0x2FB85C);
     static const int8_t ob[7][2] = { {-8, -8}, {6, -10}, {-2, -15}, {10, -8}, {-7, -24}, {5, -27}, {-3, -36} };
-    static const uint32_t oc[4] = { 0xFF3030, 0xFFC83D, 0x4FC3F7, 0xFF80C0 };
-    for (int i = 0; i < 7; i++) d.fillCircle(cx + ob[i][0], by + ob[i][1], 2, ((i + ph) & 1) ? oc[i & 3] : 0xC8C8D8);
-    d.fillCircle(cx, by - 51, 3, ph ? 0xFFE082 : 0xFFC107);
+    static const uint32_t oc[4] = { (uint32_t)0xFF3030, (uint32_t)0xFFC83D, (uint32_t)0x4FC3F7, (uint32_t)0xFF80C0 };
+    for (int i = 0; i < 7; i++) d.fillCircle(cx + ob[i][0], by + ob[i][1], 2, ((i + ph) & 1) ? oc[i & 3] : (uint32_t)0xC8C8D8);
+    d.fillCircle(cx, by - 51, 3, ph ? (uint32_t)0xFFE082 : (uint32_t)0xFFC107);
 }
 static inline void k85_ny_scene(void) {
     if (!k85_festive()) return;
@@ -37,11 +37,11 @@ static inline void k85_ny_scene(void) {
     if (h < 60 || w < 100) return;
     for (int i = 0; i < 22; i++) {
         int x = (i * 53 + 17) % w, y = (i * 29 + 13) % (h - 16) + 14;
-        d.drawPixel(x, y, 0xFFFFFF);
-        if (i % 4 == 0) { d.drawPixel(x - 1, y, 0xCCCCFF); d.drawPixel(x + 1, y, 0xCCCCFF); d.drawPixel(x, y - 1, 0xCCCCFF); d.drawPixel(x, y + 1, 0xCCCCFF); }
+        d.drawPixel(x, y, (uint32_t)0xFFFFFF);
+        if (i % 4 == 0) { d.drawPixel(x - 1, y, (uint32_t)0xCCCCFF); d.drawPixel(x + 1, y, (uint32_t)0xCCCCFF); d.drawPixel(x, y - 1, (uint32_t)0xCCCCFF); d.drawPixel(x, y + 1, (uint32_t)0xCCCCFF); }
     }
-    d.fillRect(0, h - 3, w, 3, 0xEAF2FF);
-    for (int x = 6; x < w; x += 18) d.fillCircle(x, h, 6, 0xEAF2FF);
+    d.fillRect(0, h - 3, w, 3, (uint32_t)0xEAF2FF);
+    for (int x = 6; x < w; x += 18) d.fillCircle(x, h, 6, (uint32_t)0xEAF2FF);
     k85_ny_tree(d, w - 24, h - 6);
 }
 // K85NY9: light festive scene for app screens (snow and a snow drift, no tree)
@@ -52,19 +52,19 @@ static inline void k85_ny_scene_lite(void) {
     if (h < 60 || w < 100) return;
     for (int i = 0; i < 16; i++) {
         const int x = (i * 53 + 17) % w, y = (i * 29 + 13) % (h - 16) + 14;
-        d.drawPixel(x, y, 0xFFFFFF);
-        if (i % 4 == 0) { d.drawPixel(x - 1, y, 0xCCCCFF); d.drawPixel(x + 1, y, 0xCCCCFF); d.drawPixel(x, y - 1, 0xCCCCFF); d.drawPixel(x, y + 1, 0xCCCCFF); }
+        d.drawPixel(x, y, (uint32_t)0xFFFFFF);
+        if (i % 4 == 0) { d.drawPixel(x - 1, y, (uint32_t)0xCCCCFF); d.drawPixel(x + 1, y, (uint32_t)0xCCCCFF); d.drawPixel(x, y - 1, (uint32_t)0xCCCCFF); d.drawPixel(x, y + 1, (uint32_t)0xCCCCFF); }
     }
-    d.fillRect(0, h - 3, w, 3, 0xEAF2FF);
-    for (int x = 8; x < w; x += 30) d.fillCircle(x, h, 5, 0xEAF2FF);
+    d.fillRect(0, h - 3, w, 3, (uint32_t)0xEAF2FF);
+    for (int x = 8; x < w; x += 30) d.fillCircle(x, h, 5, (uint32_t)0xEAF2FF);
 }
 // K85NY10: blinking garland along the top edge for any canvas or display (games)
 static inline void k85_ny_lights_gfx(lgfx::LovyanGFX &d) {
     if (!k85_festive()) return;
-    static const uint32_t gc[4] = {0xFF3030, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
+    static const uint32_t gc[4] = {(uint32_t)0xFF3030, (uint32_t)0xFFC83D, (uint32_t)0x2EC4B6, (uint32_t)0x7BD88F};
     const int ph = (int)((esp_timer_get_time() / 500000) & 1);
     const int w = d.width();
-    for (int x = 4, i = 0; x < w; x += 12, i++) d.fillRect(x - 1, 0, 3, 3, ((i + ph) & 1) ? gc[i & 3] : 0x1B3B24);
+    for (int x = 4, i = 0; x < w; x += 12, i++) d.fillRect(x - 1, 0, 3, 3, ((i + ph) & 1) ? gc[i & 3] : (uint32_t)0x1B3B24);
 }
 // K85NY11: Santa hat on top of a menu icon (cx, cy = icon centre, r = icon radius)
 static inline void k85_ny_hat(int cx, int cy, int r) {
@@ -73,9 +73,9 @@ static inline void k85_ny_hat(int cx, int cy, int r) {
     const int hw = (r < 6 ? 6 : r) * 2 / 3 + 2;
     const int by = cy - r + 2;
     const int bh = (r < 8) ? 2 : 3;
-    d.fillTriangle(cx - hw, by, cx + hw, by, cx + hw / 2 + 2, by - hw, 0xE63946);
-    d.fillRect(cx - hw - 1, by, 2 * hw + 3, bh, 0xFFFFFF);
-    d.fillCircle(cx + hw / 2 + 2, by - hw, (r < 8) ? 1 : 2, 0xFFFFFF);
+    d.fillTriangle(cx - hw, by, cx + hw, by, cx + hw / 2 + 2, by - hw, (uint32_t)0xE63946);
+    d.fillRect(cx - hw - 1, by, 2 * hw + 3, bh, (uint32_t)0xFFFFFF);
+    d.fillCircle(cx + hw / 2 + 2, by - hw, (r < 8) ? 1 : 2, (uint32_t)0xFFFFFF);
 }
 // K85NY15: New Year night (31 Dec and 1 Jan): the greeting in the status bar
 static inline bool k85_ny_night(void) {
@@ -101,14 +101,14 @@ static inline void k85_ny_snow_old(void) {
     if (h < 40) return;
     for (int i = 0; i < 16; i++) {
         int x = (i * 53 + 17) % w, y = (i * 29 + 13) % (h - 16) + 14;
-        d.drawPixel(x, y, 0xFFFFFF);
-        if (i % 4 == 0) { d.drawPixel(x - 1, y, 0xCCCCFF); d.drawPixel(x + 1, y, 0xCCCCFF); d.drawPixel(x, y - 1, 0xCCCCFF); d.drawPixel(x, y + 1, 0xCCCCFF); }
+        d.drawPixel(x, y, (uint32_t)0xFFFFFF);
+        if (i % 4 == 0) { d.drawPixel(x - 1, y, (uint32_t)0xCCCCFF); d.drawPixel(x + 1, y, (uint32_t)0xCCCCFF); d.drawPixel(x, y - 1, (uint32_t)0xCCCCFF); d.drawPixel(x, y + 1, (uint32_t)0xCCCCFF); }
     }
 }
 static inline void k85_draw_capybara(int ox, int oy, bool blink) {
     auto &d = M5.Display;
-    const uint32_t brown = 0xA9743F, light = 0xCFA066, dark = 0x5A3A1E;
-    d.drawFastHLine(ox, oy + 40, 54, 0x3CB043);
+    const uint32_t brown = (uint32_t)0xA9743F, light = (uint32_t)0xCFA066, dark = (uint32_t)0x5A3A1E;
+    d.drawFastHLine(ox, oy + 40, 54, (uint32_t)0x3CB043);
     d.fillEllipse(ox + 31, oy + 24, 19, 11, brown);
     d.fillEllipse(ox + 31, oy + 30, 14, 5, light);
     d.fillRoundRect(ox + 16, oy + 31, 4, 9, 2, dark);
@@ -117,15 +117,15 @@ static inline void k85_draw_capybara(int ox, int oy, bool blink) {
     d.fillRoundRect(ox + 45, oy + 31, 4, 9, 2, dark);
     d.fillRoundRect(ox + 4, oy + 11, 22, 17, 7, brown);
     d.fillEllipse(ox + 6, oy + 17, 2, 3, dark);
-    if (blink) d.drawFastHLine(ox + 13, oy + 16, 4, dark); else d.fillCircle(ox + 15, oy + 16, 1, 0x000000);
+    if (blink) d.drawFastHLine(ox + 13, oy + 16, 4, dark); else d.fillCircle(ox + 15, oy + 16, 1, (uint32_t)0x000000);
     d.fillCircle(ox + 22, oy + 12, 3, brown);
     d.fillCircle(ox + 22, oy + 12, 1, dark);
     if (k85_festive()) {
-        d.fillTriangle(ox + 6, oy + 11, ox + 24, oy + 11, ox + 20, oy + 1, 0xE63946);
-        d.fillRect(ox + 5, oy + 10, 20, 3, 0xFFFFFF);
-        d.fillCircle(ox + 21, oy + 1, 2, 0xFFFFFF);
-    } else d.fillCircle(ox + 14, oy + 9, 3, 0xFF9A1F);
-    if (!k85_festive()) d.fillRect(ox + 14, oy + 5, 2, 3, 0x3CB043);
+        d.fillTriangle(ox + 6, oy + 11, ox + 24, oy + 11, ox + 20, oy + 1, (uint32_t)0xE63946);
+        d.fillRect(ox + 5, oy + 10, 20, 3, (uint32_t)0xFFFFFF);
+        d.fillCircle(ox + 21, oy + 1, 2, (uint32_t)0xFFFFFF);
+    } else d.fillCircle(ox + 14, oy + 9, 3, (uint32_t)0xFF9A1F);
+    if (!k85_festive()) d.fillRect(ox + 14, oy + 5, 2, 3, (uint32_t)0x3CB043);
 }
 
 static inline void k85_draw_heart(int x, int y, uint32_t col) {

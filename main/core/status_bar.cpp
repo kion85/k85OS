@@ -38,7 +38,7 @@ static void k85_ny_lights(int w) {
     if (!k85_festive()) return;
     static const uint32_t gc[4] = {0xFF3030, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
     int ph = (int)((esp_timer_get_time() / 500000) & 1);
-    M5.Display.drawFastHLine(0, 0, w, 0x2A6B3A);
+    M5.Display.drawFastHLine(0, 0, w, (uint32_t)0x2A6B3A);
     for (int x = 4, i = 0; x < w; x += 12, i++) M5.Display.fillRect(x - 1, 0, 3, 3, ((i + ph) & 1) ? gc[i & 3] : 0x1B3B24);
 }
 int k85_status_bar_draw(void) {
