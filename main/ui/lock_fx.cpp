@@ -631,7 +631,7 @@ static void draw_texts(const char *tm, const char *date, const char *name, const
     M5Canvas &g = *s_fx;
     int w = s_w, h = s_h;
     g.setTextSize(3);
-    g.setTextColor(0xFFFFFF);
+    g.setTextColor(k85_get_theme_ex()->lock_clock);
     g.setCursor((w - (int)strlen(tm) * 18) / 2, h / 2 - 35);
     g.print(tm);
     if (k85_festive()) {   // K85NY15: Santa hat over the first digit of the clock
@@ -642,17 +642,17 @@ static void draw_texts(const char *tm, const char *date, const char *name, const
     }
     g.setTextSize(1);
     if (date) {
-        g.setTextColor(0xBBBBBB);
+        g.setTextColor(k85_get_theme_ex()->lock_text);   // K85TH2
         g.setCursor((w - (int)strlen(date) * 6) / 2, h / 2 - 18);
         g.print(date);
     }
-    g.setTextColor(0xBBBBBB);
+    g.setTextColor(k85_get_theme_ex()->lock_text);   // K85TH2
     g.setCursor((w - (int)strlen(name) * 6) / 2, h / 2 + 5);
     g.print(name);
-    g.setTextColor(0xCCCCCC);
+    g.setTextColor(k85_get_theme_ex()->lock_text);
     g.setCursor((w - (int)strlen(info) * 6) / 2, h / 2 + 18);
     g.print(info);
-    g.setTextColor(0x909090);
+    g.setTextColor(k85_get_theme_ex()->lock_hint);
     g.setCursor(10, h - 14);
     g.print("A+B hold to unlock");
 }

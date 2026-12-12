@@ -60,7 +60,7 @@ struct Canvas {
         cv.setPsram(true);
         ok = (cv.createSprite(W, H) != nullptr);
     }
-    void ny_garland() {   // K85NY6: blinking lights along the top edge (festive window only)
+    void ny_garland() { k85_ny_garland_row(cv, W, 2); return;   // K85TH2   // K85NY6: blinking lights along the top edge (festive window only)
         static const uint32_t gc[4] = {0xFF3030, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
         const int ph = (int)((esp_timer_get_time() / 500000) & 1);
         for (int x = 4, i = 0; x < W; x += 12, i++) cv.fillRect(x - 1, 0, 3, 2, ((i + ph) & 1) ? gc[i & 3] : 0x1B3B24);

@@ -27,14 +27,14 @@
 // the title is drawn on the same strip and clipped to what the bar text leaves free
 static void draw_title_and_bar(const char *title, uint32_t accent) {
     int x0 = k85_status_bar_draw();
-    uint32_t sbbg = (g_config.sb_bg_color == 0xFFFFFFFF) ? k85_get_bg() : g_config.sb_bg_color;
+    uint32_t sbbg = (g_config.sb_bg_color == 0xFFFFFFFF) ? k85_get_theme_ex()->sb_bg : g_config.sb_bg_color;   // K85TH2
     int maxc = (x0 - 8) / 6;
     if (maxc < 0) maxc = 0;
     if (maxc > 39) maxc = 39;
     char t[40];
     k85_u8trunc(t, sizeof(t), k85_tr(title), maxc);
     M5.Display.setTextSize(1);
-    if (k85_banner_active()) M5.Display.setTextColor(accent); else M5.Display.setTextColor(accent, sbbg);
+    if (k85_banner_active()) M5.Display.setTextColor(k85_get_theme_ex()->title); else M5.Display.setTextColor(k85_get_theme_ex()->title, sbbg);
     M5.Display.setCursor(4, 2);
     M5.Display.print(t);
 }
@@ -83,7 +83,7 @@ static void draw_list_plain(const char *title, const char *const items[], int co
         format_label(label, sizeof(label), items[i], score_keys, i);
         int yy = start_y + (i - scroll) * line_h;
         if (i == sel) {
-            M5.Display.setTextColor(0x000000, accent);
+            M5.Display.setTextColor(k85_get_theme_ex()->sel_fg, accent);
             M5.Display.setCursor(4, yy);
             M5.Display.printf(">%s", label);
         } else {
@@ -119,7 +119,7 @@ static void draw_list_icons(const char *title, const char *const items[], int co
         if (is_sel) {
             M5.Display.fillRoundRect(2, yy - 2, W - 4, 16, 4, accent);
         }
-        uint32_t item_fg = is_sel ? 0x000000 : fg;
+        uint32_t item_fg = is_sel ? k85_get_theme_ex()->sel_fg : fg;
         uint32_t item_bg = is_sel ? accent : bg;
         draw_item_icon(icon_fn, 14, yy + 6, 8, items[i], item_fg, item_bg);
         k85_wall_text(item_fg, item_bg);
@@ -164,7 +164,7 @@ static void draw_list_grid(const char *title, const char *const items[], int cou
             M5.Display.fillRoundRect(col * cell_w + 3, start_y + row * cell_h + 2,
                                       cell_w - 6, cell_h - 4, 6, accent);
         }
-        uint32_t item_fg = is_sel ? 0x000000 : fg;
+        uint32_t item_fg = is_sel ? k85_get_theme_ex()->sel_fg : fg;
         uint32_t item_bg = is_sel ? accent : bg;
         draw_item_icon(icon_fn, cx, cy, 12, items[i], item_fg, item_bg);
 

@@ -35,6 +35,7 @@ static bool get_cpu_temp_c(float *out) {
 static bool s_sb_overlay = false;   // K85SB3: overlay mode paints only a patch behind its own text
 // K85NY5: blinking garland along the top edge of the status strip
 static void k85_ny_lights(int w) {
+    k85_ny_garland_row(M5.Display, w, 3); return;   // K85TH2
     if (!k85_festive()) return;
     static const uint32_t gc[4] = {0xFF3030, 0xFFC83D, 0x2EC4B6, 0x7BD88F};
     int ph = (int)((esp_timer_get_time() / 500000) & 1);
@@ -43,8 +44,8 @@ static void k85_ny_lights(int w) {
 }
 int k85_status_bar_draw(void) {
     uint32_t flags = g_config.sb_flags;
-    uint32_t bg = (g_config.sb_bg_color == 0xFFFFFFFF) ? k85_get_bg() : g_config.sb_bg_color;
-    uint32_t fg = k85_get_fg();
+    uint32_t bg = (g_config.sb_bg_color == 0xFFFFFFFF) ? k85_get_theme_ex()->sb_bg : g_config.sb_bg_color;
+    uint32_t fg = k85_get_theme_ex()->sb_fg;
 
     int w = M5.Display.width();
 

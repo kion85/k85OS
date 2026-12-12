@@ -1,0 +1,41 @@
+# k85OS theme: one "key=value" per line. Colours are #RRGGBB (or #RGB, or 0xRRGGBB).
+# Only name, bg, fg and accent are required: every role you leave out is derived from them.
+# Copy this file to the stick (web page upload / FTP) and apply it: Files -> Apply theme.
+name=Frost
+dark=1
+icon=bolt
+bg=#0B1B2B
+fg=#E8F4FF
+accent=#5AC8FA
+# list screens
+sel_fg=#06121E
+title=#FFFFFF
+# status bar
+sb_bg=#12304A
+sb_fg=#CFE8FF
+# lock screen
+lock_clock=#FFFFFF
+lock_text=#9CCBFF
+lock_hint=#6F8FB0
+# New Year decoration
+snow=#FFFFFF
+snow2=#BBD6FF
+drift=#DFF1FF
+tree1=#3DD17A
+tree2=#2BAE63
+tree3=#1F8A4F
+trunk=#7A5230
+star=#FFD54F
+orn1=#FF5A5A
+orn2=#FFD54F
+orn3=#5AC8FA
+orn4=#FF9AD5
+orn_off=#C8D6E8
+gar1=#FF5A5A
+gar2=#FFD54F
+gar3=#5AC8FA
+gar4=#7BE0A5
+gar_off=#1B3B24
+gar_wire=#2A6B3A
+hat=#E63946
+hat_trim=#FFFFFF

@@ -6,6 +6,7 @@
 #include "esp_timer.h"
 #include "sound.h"
 #include "config.h"
+#include "theme.h"   // K85TH2
 #include <ctime>
 
 static inline bool k85_festive(void) {
@@ -18,8 +19,70 @@ static inline bool k85_festive(void) {
     return t.tm_mon == 11 || (t.tm_mon == 0 && t.tm_mday <= 10);
 }
 
+// K85TH2: festive decoration with colours from the theme roles
+static inline void k85_ny_garland_row(lgfx::LovyanGFX &d, int w, int h) {
+    if (!k85_festive()) return;
+    const k85_theme_ex_t *t = k85_get_theme_ex();
+    const uint32_t gc[4] = { t->gar1, t->gar2, t->gar3, t->gar4 };
+    const int ph = (int)((esp_timer_get_time() / 500000) & 1);
+    d.drawFastHLine(0, 0, w, t->gar_wire);
+    for (int x = 4, i = 0; x < w; x += 12, i++) d.fillRect(x - 1, 0, 3, h, ((i + ph) & 1) ? gc[i & 3] : t->gar_off);
+}
+static inline void k85_ny_tree_t(lgfx::LovyanGFX &d, int cx, int by) {
+    const k85_theme_ex_t *t = k85_get_theme_ex();
+    const int ph = (int)((esp_timer_get_time() / 500000) & 1);
+    d.fillRect(cx - 2, by - 5, 5, 6, t->trunk);
+    d.fillTriangle(cx - 15, by - 5, cx + 15, by - 5, cx, by - 26, t->tree3);
+    d.fillTriangle(cx - 12, by - 20, cx + 12, by - 20, cx, by - 38, t->tree2);
+    d.fillTriangle(cx - 8, by - 33, cx + 8, by - 33, cx, by - 48, t->tree1);
+    static const int8_t ob[7][2] = { {-8, -8}, {6, -10}, {-2, -15}, {10, -8}, {-7, -24}, {5, -27}, {-3, -36} };
+    const uint32_t oc[4] = { t->orn1, t->orn2, t->orn3, t->orn4 };
+    for (int i = 0; i < 7; i++) d.fillCircle(cx + ob[i][0], by + ob[i][1], 2, ((i + ph) & 1) ? oc[i & 3] : t->orn_off);
+    d.fillCircle(cx, by - 51, 3, t->star);
+}
+static inline void k85_ny_scene_t(void) {
+    if (!k85_festive()) return;
+    auto &d = M5.Display;
+    const k85_theme_ex_t *t = k85_get_theme_ex();
+    const int w = d.width(), h = d.height();
+    if (h < 60 || w < 100) return;
+    for (int i = 0; i < 22; i++) {
+        const int x = (i * 53 + 17) % w, y = (i * 29 + 13) % (h - 16) + 14;
+        d.drawPixel(x, y, t->snow);
+        if (i % 4 == 0) { d.drawPixel(x - 1, y, t->snow2); d.drawPixel(x + 1, y, t->snow2); d.drawPixel(x, y - 1, t->snow2); d.drawPixel(x, y + 1, t->snow2); }
+    }
+    d.fillRect(0, h - 3, w, 3, t->drift);
+    for (int x = 6; x < w; x += 18) d.fillCircle(x, h, 6, t->drift);
+    k85_ny_tree_t(d, w - 24, h - 6);
+}
+static inline void k85_ny_scene_lite_t(void) {
+    if (!k85_festive()) return;
+    auto &d = M5.Display;
+    const k85_theme_ex_t *t = k85_get_theme_ex();
+    const int w = d.width(), h = d.height();
+    if (h < 60 || w < 100) return;
+    for (int i = 0; i < 16; i++) {
+        const int x = (i * 53 + 17) % w, y = (i * 29 + 13) % (h - 16) + 14;
+        d.drawPixel(x, y, t->snow);
+        if (i % 4 == 0) { d.drawPixel(x - 1, y, t->snow2); d.drawPixel(x + 1, y, t->snow2); d.drawPixel(x, y - 1, t->snow2); d.drawPixel(x, y + 1, t->snow2); }
+    }
+    d.fillRect(0, h - 3, w, 3, t->drift);
+    for (int x = 8; x < w; x += 30) d.fillCircle(x, h, 5, t->drift);
+}
+static inline void k85_ny_hat_t(int cx, int cy, int r) {
+    if (!k85_festive()) return;
+    auto &d = M5.Display;
+    const k85_theme_ex_t *t = k85_get_theme_ex();
+    const int hw = (r < 6 ? 6 : r) * 2 / 3 + 2;
+    const int by = cy - r + 2;
+    const int bh = (r < 8) ? 2 : 3;
+    d.fillTriangle(cx - hw, by, cx + hw, by, cx + hw / 2 + 2, by - hw, t->hat);
+    d.fillRect(cx - hw - 1, by, 2 * hw + 3, bh, t->hat_trim);
+    d.fillCircle(cx + hw / 2 + 2, by - hw, (r < 8) ? 1 : 2, t->hat_trim);
+}
 // K85NY8: festive scene (tree, snow, snow drift), drawn over the screen background; Dec 31 check
 static inline void k85_ny_tree(lgfx::LovyanGFX &d, int cx, int by) {
+    k85_ny_tree_t(d, cx, by); return;   // K85TH2
     const int ph = (int)((esp_timer_get_time() / 500000) & 1);
     d.fillRect(cx - 2, by - 5, 5, 6, (uint32_t)0x6B4423);
     d.fillTriangle(cx - 15, by - 5, cx + 15, by - 5, cx, by - 26, (uint32_t)0x1E7A3C);
@@ -31,6 +94,7 @@ static inline void k85_ny_tree(lgfx::LovyanGFX &d, int cx, int by) {
     d.fillCircle(cx, by - 51, 3, ph ? (uint32_t)0xFFE082 : (uint32_t)0xFFC107);
 }
 static inline void k85_ny_scene(void) {
+    k85_ny_scene_t(); return;   // K85TH2
     if (!k85_festive()) return;
     auto &d = M5.Display;
     const int w = d.width(), h = d.height();
@@ -46,6 +110,7 @@ static inline void k85_ny_scene(void) {
 }
 // K85NY9: light festive scene for app screens (snow and a snow drift, no tree)
 static inline void k85_ny_scene_lite(void) {
+    k85_ny_scene_lite_t(); return;   // K85TH2
     if (!k85_festive()) return;
     auto &d = M5.Display;
     const int w = d.width(), h = d.height();
@@ -60,6 +125,7 @@ static inline void k85_ny_scene_lite(void) {
 }
 // K85NY10: blinking garland along the top edge for any canvas or display (games)
 static inline void k85_ny_lights_gfx(lgfx::LovyanGFX &d) {
+    k85_ny_garland_row(d, d.width(), 3); return;   // K85TH2
     if (!k85_festive()) return;
     static const uint32_t gc[4] = {(uint32_t)0xFF3030, (uint32_t)0xFFC83D, (uint32_t)0x2EC4B6, (uint32_t)0x7BD88F};
     const int ph = (int)((esp_timer_get_time() / 500000) & 1);
@@ -68,6 +134,7 @@ static inline void k85_ny_lights_gfx(lgfx::LovyanGFX &d) {
 }
 // K85NY11: Santa hat on top of a menu icon (cx, cy = icon centre, r = icon radius)
 static inline void k85_ny_hat(int cx, int cy, int r) {
+    k85_ny_hat_t(cx, cy, r); return;   // K85TH2
     if (!k85_festive()) return;
     auto &d = M5.Display;
     const int hw = (r < 6 ? 6 : r) * 2 / 3 + 2;

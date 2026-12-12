@@ -23,6 +23,7 @@ typedef struct {
     int reaction;
     int flappy;
     int balance;
+    int gifts;   // K85GIFT1
     int pong;
     int dash1;
     int dash2;

@@ -363,6 +363,7 @@ static cJSON *cfg_to_json(const k85_config_t *c) {
     cJSON_AddNumberToObject(hs, "2048",    c->high_scores.game_2048);
     cJSON_AddNumberToObject(hs, "tetris",  c->high_scores.tetris);
     cJSON_AddNumberToObject(hs, "snake",   c->high_scores.snake);
+    cJSON_AddNumberToObject(hs, "gifts",   c->high_scores.gifts);   // K85GIFT1
     cJSON_AddNumberToObject(hs, "memory",  c->high_scores.memory);
     cJSON_AddNumberToObject(hs, "reaction", c->high_scores.reaction);
     cJSON_AddNumberToObject(hs, "flappy",  c->high_scores.flappy);
@@ -517,6 +518,7 @@ static void cfg_from_json(cJSON *root, k85_config_t *out) {
         GET_HS("2048", game_2048);
         GET_HS("tetris", tetris);
         GET_HS("snake", snake);
+        GET_HS("gifts", gifts);
         GET_HS("memory", memory);
         GET_HS("reaction", reaction);
         GET_HS("flappy", flappy);
@@ -771,6 +773,7 @@ int k85_get_high_score(const char *game) {
     if (!strcmp(game, "2048"))    return g_config.high_scores.game_2048;
     if (!strcmp(game, "tetris"))  return g_config.high_scores.tetris;
     if (!strcmp(game, "snake"))   return g_config.high_scores.snake;
+    if (!strcmp(game, "gifts"))   return g_config.high_scores.gifts;
     if (!strcmp(game, "memory"))  return g_config.high_scores.memory;
     if (!strcmp(game, "reaction")) return g_config.high_scores.reaction;
     if (!strcmp(game, "flappy"))  return g_config.high_scores.flappy;
@@ -788,6 +791,7 @@ static int *high_score_ptr(const char *game) {
     if (!strcmp(game, "2048"))    return &g_config.high_scores.game_2048;
     if (!strcmp(game, "tetris"))  return &g_config.high_scores.tetris;
     if (!strcmp(game, "snake"))   return &g_config.high_scores.snake;
+    if (!strcmp(game, "gifts"))   return &g_config.high_scores.gifts;
     if (!strcmp(game, "memory"))  return &g_config.high_scores.memory;
     if (!strcmp(game, "reaction")) return &g_config.high_scores.reaction;
     if (!strcmp(game, "flappy"))  return &g_config.high_scores.flappy;

@@ -98,6 +98,7 @@ idf_component_register(
          "apps/games/dash.cpp"
          "apps/games/memory_match.cpp"
          "apps/games/drone.cpp"
+         "apps/games/gifts.cpp"
          "ble_hid/hid_dev.c"
          "ble_hid/hid_device_le_prf.c"
          "ble_hid/esp_hidd_prf_api.c"

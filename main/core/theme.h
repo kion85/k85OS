@@ -37,3 +37,19 @@ int k85_theme_count(void);
 
 // Доступ по абсолютному индексу (0..k85_theme_count()-1)
 const k85_theme_t *k85_get_theme_by_index(int idx);
+
+// K85TH2: every colour of the interface as a "role". A .thm file (key=value lines) can set any of them;
+// the roles it leaves out are derived from bg / fg / accent. See themes_examples/frost.thm.
+typedef struct {
+    uint32_t sel_fg, title, dim, border, icon;
+    uint32_t sb_bg, sb_fg;
+    uint32_t lock_clock, lock_text, lock_hint;
+    uint32_t snow, snow2, drift;
+    uint32_t tree1, tree2, tree3, trunk, star;
+    uint32_t orn1, orn2, orn3, orn4, orn_off;
+    uint32_t gar1, gar2, gar3, gar4, gar_off, gar_wire;
+    uint32_t hat, hat_trim;
+} k85_theme_ex_t;
+
+// roles of the active theme (cached; rebuilt when the theme changes or the themes are reloaded)
+const k85_theme_ex_t *k85_get_theme_ex(void);

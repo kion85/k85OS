@@ -11,6 +11,7 @@
 #include "games/memory_match.h"
 #include "games/dash.h"
 #include "games/drone.h"
+#include "games/gifts.h"   // K85GIFT1
 #include "../net/app_repo.h"
 #include "../net/firmware_flash.h"
 #include "../net/wifi.h"
@@ -25,7 +26,7 @@
 
 #include <cstring>
 
-#define K85_GAMES_ITEM_COUNT 12
+#define K85_GAMES_ITEM_COUNT 13
 
 // K85PAD1: while a game runs, the web page shows the A / B pad (B left, A right) or touch zones
 struct K85PadWant {
@@ -34,7 +35,7 @@ struct K85PadWant {
 };
 
 static const char *k85_games_labels[K85_GAMES_ITEM_COUNT] = {
-    "Snake", "Tetris", "2048", "Race", "Reaction", "Flappy", "Pong", "Memory", "Dash", "Drone", "Download", "Back",
+    "Snake", "Tetris", "2048", "Race", "Reaction", "Flappy", "Pong", "Memory", "Dash", "Drone", "Gifts", "Download", "Back",
 };
 
 // Иконки для главного меню Games.
@@ -103,6 +104,12 @@ static void draw_games_icon(int cx, int cy, int r, const char *name, uint32_t co
         d.drawCircle(cx + r, cy - r / 2, r / 4 + 1, col);
         d.drawCircle(cx - r, cy + r / 2, r / 4 + 1, col);
         d.drawCircle(cx + r, cy + r / 2, r / 4 + 1, col);
+    } else if (!strcmp(name, "Gifts")) {
+        d.fillRect(cx - r / 2, cy - r / 4, r, r - r / 4, col);
+        d.fillRect(cx - r / 2 - 1, cy - r / 2, r + 2, r / 4 + 1, col);
+        d.fillRect(cx - 1, cy - r / 2, 2, r + r / 4, bg_col);
+        d.drawLine(cx, cy - r / 2, cx - r / 3, cy - r + 1, col);
+        d.drawLine(cx, cy - r / 2, cx + r / 3, cy - r + 1, col);
     } else if (!strcmp(name, "Download")) {
         d.drawLine(cx, cy - r, cx, cy + r/3, col);
         d.fillTriangle(cx - r/3, cy, cx + r/3, cy, cx, cy + r/2, col);
@@ -178,7 +185,8 @@ void k85_run_games_menu(void) {
             case 7: { K85PadWant k85_pw; k85_run_memory_match(); } break;
             case 8: { K85PadWant k85_pw; k85_run_dash(); } break;
             case 9: k85_run_drone(); break;
-            case 10: run_download_menu(); break;
+            case 10: { K85PadWant k85_pw; k85_run_gifts(); } break;
+            case 11: run_download_menu(); break;
             default: break;
         }
     }
