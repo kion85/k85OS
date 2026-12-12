@@ -1,3 +1,4 @@
+#include "../core/remote.h"   // K85RC1
 #include "../core/k85_fun.h"   // K85NY9
 #include "../core/k85_ny.h"   // K85NY8
 #include "settings_menu.h"
@@ -42,13 +43,13 @@
 #include <cstring>
 #include <cmath>
 
-#define K85_SETTINGS_ITEM_COUNT 27   // K85NY5
+#define K85_SETTINGS_ITEM_COUNT 28   // K85RC1
 #define K85_SETTINGS_BACK_IDX   (K85_SETTINGS_ITEM_COUNT - 1)
 
 static const char *k85_settings_labels[K85_SETTINGS_ITEM_COUNT] = {
     "Theme", "Brightness", "Battery mode", "Boot style",
     "Device name", "Sound volume", "WiFi", "Reset steps",
-    "Check for updates", "Screen lock", "Status bar", "BG gradient", "Lock screen", "Menu UI style", "CPU freq", "Power", "Font", "Keyboard nav", "Cursor", "Desktop", "Look", "Voice pack", "Backup", "USB drive", "System language", "New Year", "Back",
+    "Check for updates", "Screen lock", "Status bar", "BG gradient", "Lock screen", "Menu UI style", "CPU freq", "Power", "Font", "Keyboard nav", "Cursor", "Desktop", "Look", "Voice pack", "Backup", "USB drive", "System language", "New Year", "Remote", "Back",
 };
 
 static int s_selected = 0;
@@ -116,6 +117,7 @@ static void settings_value_str(char *out, size_t out_size, int idx) {
         case 21: snprintf(out, out_size, "%s", g_config.voice_dl_block ? "blocked" : (g_config.voice_auto_dl ? "auto" : "manual")); break; // Voice pack
         case 24: snprintf(out, out_size, "%s", k85_lang_ru() ? "Russian" : "English"); break; // System language
         case 25: snprintf(out, out_size, "%s", g_config.ny_mode == 1 ? "ON" : (g_config.ny_mode == 2 ? "OFF" : "Auto")); break;   // New Year
+        case 26: snprintf(out, out_size, "%s", k85_remote_target_on() ? "target" : ""); break;   // K85RC1
         default: out[0] = 0;
     }
 }
@@ -596,6 +598,9 @@ static void settings_apply_item(int idx) {
             break;
         case 11:
             g_config.bg_gradient_enabled = !g_config.bg_gradient_enabled;
+            break;
+        case 26:   // K85RC1 Remote
+            k85_remote_menu();
             break;
         case 25:   // K85NY5 New Year
             k85_ny_menu();   // K85NY8: mode + test show

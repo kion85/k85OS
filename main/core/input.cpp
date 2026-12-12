@@ -1,3 +1,4 @@
+#include "remote.h"   // K85RC1
 #include "input.h"
 #include "M5Unified.h"
 #include "esp_timer.h"
@@ -8,7 +9,7 @@ static uint32_t now_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
-void k85_input_update(void) { M5.update(); }
+void k85_input_update(void) { k85_remote_poll(); M5.update(); }   // K85RC1
 
 // K85CH1: a press made while the other button is held belongs to the A+B gesture, not to a single button
 bool k85_btn_a_pressed(void) { return M5.BtnA.wasPressed() && !M5.BtnB.isPressed(); }

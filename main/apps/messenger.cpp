@@ -1,3 +1,4 @@
+#include "remote.h"   // K85RC1
 #include "../core/k85_fun.h"   // K85NY9
 // K85MSG1: offline messenger over ESP-NOW. Chat (everyone / private) + file transfer (stop-and-wait, CRC32).
 #include "messenger.h"
@@ -672,6 +673,8 @@ static bool mg_set_password(void) {
     return true;
 }
 
+bool k85_msg_set_password(void) { return mg_set_password(); }   // K85RC1
+
 void k85_run_messenger(void) {
     k85_wifi_init();
     bool hl = k85_headless_active();
@@ -693,9 +696,11 @@ void k85_run_messenger(void) {
     }
     esp_wifi_set_ps(WIFI_PS_NONE);       // modem sleep would make the stick miss packets
 
+    k85_remote_pause();   // K85RC1: the radio is ours for now
     s_q = xQueueCreate(10, sizeof(RxItem));
     if (!s_q || esp_now_init() != ESP_OK) {
         if (s_q) { vQueueDelete(s_q); s_q = nullptr; }
+        k85_remote_resume();   // K85RC1
         note("ESP-NOW failed\n(no WiFi driver?)");
         return;
     }
@@ -827,5 +832,6 @@ void k85_run_messenger(void) {
     }
     if (hl) { if ((int)orig_ch != s_ch) { s_ch = orig_ch; apply_channel(); } if (g_config.wifi_saved && !g_config.wifi_disabled) esp_wifi_connect(); }
     M5.Display.fillScreen(k85_get_bg());
+    k85_remote_resume();   // K85RC1
     k85_ny_scene_lite();   // K85NY9
 }

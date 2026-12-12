@@ -1,3 +1,4 @@
+#include "core/remote.h"   // K85RC1
 #include "core/k85_ny.h"   // K85NY8
 // k85OS v4.1 — порт на ESP-IDF C++
 // Слой 4: core/rtc_ntp + steps/step_counter + core/device + system/system_info + system/logs_screen
@@ -132,6 +133,7 @@ extern "C" void app_main(void) {
         k85_wifi_init(); // сам факт успешного вызова = пройдено (детального статуса модуль не возвращает)
     }
     k85_post_report_check(post_report, PostCode::WIFI_INIT, true);
+    k85_remote_start();   // K85RC1
 
     // Services: автозапуск при загрузке того, что пользователь включил.
     if (g_config.mqtt_autostart && g_config.mqtt_broker_uri[0]) {
