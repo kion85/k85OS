@@ -9,12 +9,15 @@
 #include "power.h"
 #include "list_menu.h"
 #include "theme.h"
+#include "headless.h"
+#include <cstdlib>
 
 #include "M5Unified.h"
 #include "esp_now.h"
 #include "esp_wifi.h"
 #include "esp_random.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 #include "esp_attr.h"
 #include "driver/gpio.h"
 #include "mbedtls/gcm.h"
@@ -41,6 +44,8 @@ static uint8_t s_src[6];
 static uint32_t s_ctr = 0;
 static int64_t s_last_rx = 0, s_check = 0;
 static uint32_t s_tx_ctr = 0;
+static uint32_t s_rx_ok = 0, s_rx_bad = 0, s_rx_seen = 0;   // K85RC2: counters shown in Settings -> Remote
+static esp_timer_handle_t s_guard = nullptr;
 
 bool k85_remote_target_on(void) { return s_target_on; }
 
@@ -94,6 +99,7 @@ static void apply_state(int st) {
 
 // ---------------- radio ----------------
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
+    s_rx_seen++;
     if (!s_q || !info || len < 40 || len > 64 || data[0] != 'K' || data[1] != '9') return;
     RcItem it;
     memcpy(it.mac, info->src_addr, 6);
@@ -102,11 +108,38 @@ static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int le
     xQueueSend(s_q, &it, 0);
 }
 
+static void guard_cb(void *) {   // K85RC2: the buttons never stay pressed when the radio goes silent, whatever the UI is doing
+    if (s_state && esp_timer_get_time() - s_last_rx > 600000) apply_state(0);
+}
+
+static int rc_channel(void) {
+    char v[8];
+    int c = 1;
+    if (k85_svc_get_str("rc_ch", v, sizeof(v))) { const int x = atoi(v); if (x >= 1 && x <= 13) c = x; }
+    return c;
+}
+
+// both sticks must sit on one radio channel (the same idea as in Messenger); nothing happens when the channel is already right
+static void apply_channel(void) {
+    const int ch = rc_channel();
+    uint8_t cur = 0;
+    wifi_second_chan_t sc;
+    if (esp_wifi_get_channel(&cur, &sc) != ESP_OK) return;
+    if ((int)cur == ch) return;
+    esp_wifi_disconnect();
+    if (k85_headless_active()) {
+        wifi_config_t c = {};
+        if (esp_wifi_get_config(WIFI_IF_AP, &c) == ESP_OK) { c.ap.channel = (uint8_t)ch; esp_wifi_set_config(WIFI_IF_AP, &c); }
+    }
+    esp_wifi_set_channel((uint8_t)ch, WIFI_SECOND_CHAN_NONE);
+}
+
 static bool net_up(void) {
     if (s_net_up) return true;
     if (g_config.wifi_disabled) return false;
     if (!s_q) s_q = xQueueCreate(6, sizeof(RcItem));
     if (!s_q) return false;
+    apply_channel();
     if (esp_now_init() != ESP_OK) return false;
     esp_now_register_recv_cb(on_recv);
     esp_now_peer_info_t p = {};
@@ -116,6 +149,7 @@ static bool net_up(void) {
     p.encrypt = false;
     esp_now_add_peer(&p);
     s_net_up = true;
+    if (!s_guard) { esp_timer_create_args_t ga = {}; ga.callback = guard_cb; ga.name = "rc_guard"; if (esp_timer_create(&ga, &s_guard) == ESP_OK) esp_timer_start_periodic(s_guard, 150000); }
     return true;
 }
 
@@ -149,7 +183,7 @@ static bool unwrap(const RcItem &it, uint8_t *plain, int *pn) {
 static void handle(const RcItem &it) {
     uint8_t pl[48];
     int n = 0;
-    if (!unwrap(it, pl, &n)) return;
+    if (!unwrap(it, pl, &n)) { s_rx_bad++; return; }
     if (pl[0] != 'K' || pl[1] != '8' || pl[2] != RC_T_BTN) return;
     uint16_t plen = 0;
     memcpy(&plen, pl + 6, 2);
@@ -162,17 +196,17 @@ static void handle(const RcItem &it) {
     memcpy(s_src, it.mac, 6);
     s_ctr = ctr;
     s_last_rx = now;
-    apply_state(st);
+    { const int prev_st = s_state; apply_state(st); s_rx_ok++; if (st != prev_st) ESP_LOGW("k85_rc", "buttons %d from %02x%02x", st, it.mac[4], it.mac[5]); }
 }
 
 void k85_remote_poll(void) {
     if (!s_target_on || s_paused) return;
     const int64_t now = esp_timer_get_time();
-    if (!s_net_up || now - s_check > 3000000) {
+    if (now - s_check > 3000000) {
         s_check = now;
         wifi_mode_t m;
         if (esp_wifi_get_mode(&m) == ESP_OK) {
-            if (!s_net_up || !esp_now_is_peer_exist(RC_BCAST)) { net_down(); net_up(); }
+            if (!s_net_up || !esp_now_is_peer_exist(RC_BCAST)) { net_down(); net_up(); } else apply_channel();
         }
     }
     if (!s_net_up) return;
@@ -287,7 +321,7 @@ static void run_controller(void) {
 }
 
 // ---------------- Settings -> Remote ----------------
-void k85_remote_menu(void) {
+static void __attribute__((unused)) k85_remote_menu_old(void) {
     while (true) {
         uint8_t ch = 0;
         wifi_second_chan_t sc;
@@ -320,6 +354,52 @@ void k85_remote_menu(void) {
             if (k85_msg_set_password()) load_key();
         } else if (i == 3) {
             note("Both sticks must sit\non one channel: web mode\n= AP channel, or one router");
+        }
+    }
+}
+
+// K85RC2: Settings -> Remote with a channel and receive counters
+void k85_remote_menu(void) {
+    while (true) {
+        uint8_t ch = 0;
+        wifi_second_chan_t sc;
+        if (esp_wifi_get_channel(&ch, &sc) != ESP_OK) ch = 0;
+        char l0[40], l3[48], l4[56];
+        snprintf(l0, sizeof(l0), "Target: %s", s_target_on ? "ON" : "OFF");
+        snprintf(l3, sizeof(l3), "Channel: %d (now %d)", rc_channel(), (int)ch);
+        snprintf(l4, sizeof(l4), "Rx ok %u bad %u all %u", (unsigned)s_rx_ok, (unsigned)s_rx_bad, (unsigned)s_rx_seen);
+        const char *items[] = { l0, "Control another stick", "Group password", l3, l4, "Back" };
+        const int i = k85_run_list_menu("REMOTE", items, 6, nullptr);
+        if (i < 0 || i == 5) return;
+        if (i == 0) {
+            if (s_target_on) {
+                s_target_on = false;
+                net_down();
+                apply_state(0);
+                k85_svc_set_bool("rc_target", false);
+            } else {
+                if (!load_key()) {
+                    note("Set the group\npassword first");
+                    if (!k85_msg_set_password() || !load_key()) continue;
+                }
+                s_target_on = true;
+                k85_svc_set_bool("rc_target", true);
+                s_rx_ok = 0; s_rx_bad = 0; s_rx_seen = 0;
+                if (!net_up()) note("Radio is not ready\n(it retries by itself)");
+                else note("Target ON: this stick\nobeys the controller\nwith the same password");
+            }
+        } else if (i == 1) {
+            run_controller();
+        } else if (i == 2) {
+            if (k85_msg_set_password()) load_key();
+        } else if (i == 3) {
+            const int nc = rc_channel() % 13 + 1;
+            char cs[8];
+            snprintf(cs, sizeof(cs), "%d", nc);
+            k85_svc_set_str("rc_ch", cs);
+            if (s_target_on) apply_channel();
+        } else if (i == 4) {
+            s_rx_ok = 0; s_rx_bad = 0; s_rx_seen = 0;
         }
     }
 }
