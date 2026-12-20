@@ -137,10 +137,10 @@ static void scene_builtin(int i, Scene &s) {
     snprintf(s.name, sizeof(s.name), "%s", BUILTIN_NAMES[i]);
     switch (i) {
         case 1:   // Snow
-            s.bg_top = 0x000510; s.bg_bot = 0x103050; s.stars = 0; s.count = 40;
+            s.bg_top = k85_get_theme_ex()->lock_top; s.bg_bot = k85_get_theme_ex()->lock_bot; s.stars = 0; s.count = 40;
             s.shapes = (1u << SH_DOT) | (1u << SH_SNOW); s.mode = MODE_FALL; s.sway = 10.0f;
             s.size_min = 1.0f; s.size_max = 2.6f; s.speed_min = 14.0f; s.speed_max = 34.0f;
-            SETC(s.colors, s.ncolors, C_SNOW);
+            SETC(s.colors, s.ncolors, C_SNOW); s.colors[0] = k85_get_theme_ex()->lock_snow1; s.colors[1] = k85_get_theme_ex()->lock_snow2; s.colors[2] = k85_get_theme_ex()->lock_snow3;
             s.e_trigger = TR_BUTTON; SETC(s.e_colors, s.e_ncolors, C_ICE);
             break;
         case 2:   // Stars

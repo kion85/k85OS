@@ -343,6 +343,17 @@ static int color_preset_index(uint32_t color) {
     return -1;
 }
 
+static void run_customization_menu(void);
+void k85_run_files(void);
+static void run_customization_entry(void) {
+    while (true) {
+        const char *items[] = { "Colors and style", "File manager", "Back" };
+        const int i = k85_run_list_menu("CUSTOMIZATION", items, 3, nullptr);
+        if (i < 0 || i == 2) return;
+        if (i == 0) run_customization_menu();
+        else k85_run_files();
+    }
+}
 static void run_customization_menu(void) {
     const int CUST_COUNT = 6;
     static int selected = 0;
@@ -791,7 +802,7 @@ static void bios_apply(int idx) {
         case 8: show_mac_address(); break;
         case 9: show_battery_voltage(); break;
         case 10: run_update_uefi_theme(); break;
-        case 11: run_customization_menu(); break;
+        case 11: run_customization_entry(); break;
         case 12:
             g_config.post_beep_enabled = !g_config.post_beep_enabled;
             k85_post_set_enabled(g_config.post_beep_enabled);

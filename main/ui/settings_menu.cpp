@@ -463,7 +463,7 @@ static void settings_language_menu(void) {
 static void settings_apply_item(int idx) {
     switch (idx) {
         case 0:
-            g_config.theme_idx = (g_config.theme_idx + 1) % k85_theme_count();
+            g_config.theme_idx = (g_config.theme_idx + 1) % k85_theme_count(); k85_theme_sync_boot();
             break;
         case 1:
             g_config.brightness_active += 10;

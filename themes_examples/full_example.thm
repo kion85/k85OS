@@ -1,0 +1,67 @@
+# k85OS theme v2 - every line is "key=value". Colours: #RRGGBB, #RGB or 0xRRGGBB.
+# Required: name, bg, fg, accent. Everything you leave out is derived from them.
+# Put the file into /littlefs/themes (KStore does it) or /littlefs, then Settings -> Theme.
+name=Full example
+dark=1
+icon=bolt
+bg=#0B1B2B
+fg=#E8F4FF
+accent=#5AC8FA
+# lists
+sel_fg=#06121E
+sel_bg=#5AC8FA
+title=#FFFFFF
+dim=#6F8FB0
+border=#3A5873
+icon_col_note=ignored keys are fine
+page_num=#6F8FB0
+# status bar
+sb_bg=#12304A
+sb_fg=#CFE8FF
+# lock screen
+lock_clock=#FFFFFF
+lock_text=#9CCBFF
+lock_hint=#6F8FB0
+# New Year decoration
+snow=#FFFFFF
+snow2=#BBD6FF
+drift=#DFF1FF
+tree1=#3DD17A
+tree2=#2BAE63
+tree3=#1F8A4F
+trunk=#7A5230
+star=#FFD54F
+orn1=#FF5A5A
+orn2=#FFD54F
+orn3=#5AC8FA
+orn4=#FF9AD5
+orn_off=#C8D6E8
+gar1=#FF5A5A
+gar2=#FFD54F
+gar3=#5AC8FA
+gar4=#7BE0A5
+gar_off=#1B3B24
+gar_wire=#2A6B3A
+hat=#E63946
+hat_trim=#FFFFFF
+# wallpapers: image files that already lie in /littlefs/wall (JPG baseline, PNG, BMP, QOI); dim 0..90
+# your own choice in Settings -> Look wins over these
+#wall_lock=tree.jpg
+#wall_lock_dim=30
+#wall_main=snow.jpg
+#wall_sys=snow.jpg
+#banner=banner.png
+#banner_dim=40
+# BIOS / GRUB screens: copy the file to /littlefs/bios (or /littlefs/grub) and apply it from Files.
+# Without these lines they use bg / fg / accent of this file.
+bios.bg=#000000
+bios.fg=#E8F4FF
+bios.accent=#5AC8FA
+boot.bg=#0B1B2B
+boot.fg=#FFFFFF
+boot.accent=#5AC8FA# lock screen scene Snow (the one used in the festive season): background top / bottom and the three flake colours
+lock_top=#000510
+lock_bot=#103050
+lock_snow1=#FFFFFF
+lock_snow2=#CCE6FF
+lock_snow3=#E6F2FF

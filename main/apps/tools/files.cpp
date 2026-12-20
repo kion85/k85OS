@@ -27,7 +27,7 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
-#define K85_CUSTOM_THEME_MAX_HINT 8
+#define K85_CUSTOM_THEME_MAX_HINT 16
 
 #define K85_FB_MAX_ENTRIES 40
 #define K85_FILE_EDIT_MAX_BYTES 2047 // должно совпадать с буфером в k85_text_input_multiline
@@ -250,7 +250,7 @@ static void run_file(const char *full_path, const char *name) {
     int total = k85_theme_count();
     int applied_idx = -1;
     for (int i = K85_THEME_COUNT; i < total; i++) {
-        if (!strcmp(k85_get_theme_by_index(i)->name, name)) { applied_idx = i; break; }
+        if (k85_theme_find_by_file(name) == i) { applied_idx = i; break; }
     }
     if (applied_idx < 0) {
         k85_show_message("Apply failed\n(invalid theme file?)\nA+B=back");
@@ -258,7 +258,7 @@ static void run_file(const char *full_path, const char *name) {
         return;
     }
 
-    g_config.theme_idx = applied_idx;
+    g_config.theme_idx = applied_idx; k85_theme_sync_boot();
     k85_config_save();
     k85_show_message("Theme applied!\nA+B=back");
     wait_ab_exit();
@@ -505,7 +505,7 @@ static void apply_theme_picker(void) {
     int idx = k85_run_list_menu("APPLY THEME", names, custom_n, nullptr);
     if (idx < 0) return;
 
-    g_config.theme_idx = K85_THEME_COUNT + idx;
+    g_config.theme_idx = K85_THEME_COUNT + idx; k85_theme_sync_boot();
     k85_config_save();
 
     char msg[64];

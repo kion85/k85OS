@@ -1,38 +1,14 @@
 #include "k85_fun.h"   // K85NY5
 #include "bios_theme.h"
+#include "theme.h"
 
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 
 K85BiosTheme k85_bios_theme_load(void) {
-    K85BiosTheme t = { k85_festive() ? 0x0B2A1Eu : 0x000000u, 0xFFFFFF, k85_festive() ? 0xFF4040u : 0x00FFFFu }; /* K85NY8 */ /* K85NY5 */ // дефолт
-
-    FILE *f = fopen(K85_BIOS_THEME_ACTIVE_FILE, "r");
-    if (!f) return t;
-
-    char line[160];
-    if (fgets(line, sizeof(line), f)) {
-        char *nl = strchr(line, '\n'); if (nl) *nl = 0;
-        char *cr = strchr(line, '\r'); if (cr) *cr = 0;
-
-        char *tok = line;
-        char *fields[6] = {0};
-        int n = 0;
-        fields[n++] = tok;
-        while (n < 6) {
-            char *bar = strchr(tok, '|');
-            if (!bar) break;
-            *bar = 0;
-            tok = bar + 1;
-            fields[n++] = tok;
-        }
-        if (n >= 4) {
-            t.bg = (uint32_t)strtoul(fields[1], nullptr, 16);
-            t.fg = (uint32_t)strtoul(fields[2], nullptr, 16);
-            t.accent = (uint32_t)strtoul(fields[3], nullptr, 16);
-        }
-    }
-    fclose(f);
+    K85BiosTheme t = { k85_festive() ? 0x0B2A1Eu : 0x000000u, 0xFFFFFF, k85_festive() ? 0xFF4040u : 0x00FFFFu }; /* K85NY8 */ /* K85NY5 */ // default
+    // K85TH3: key=value (bios.bg / bios.fg / bios.accent, else bg / fg / accent) or the old one-line format
+    k85_thm_file_colors(K85_BIOS_THEME_ACTIVE_FILE, "bios", &t.bg, &t.fg, &t.accent);
     return t;
 }

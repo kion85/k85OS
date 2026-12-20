@@ -1,6 +1,7 @@
 #include <cctype>
 #include <strings.h>
 #include "esp_heap_caps.h"
+#include "esp_attr.h"
 #include "k85_fun.h"   // K85NY5
 #include "theme.h"
 #include "config.h"
@@ -24,13 +25,16 @@ const k85_theme_t k85_themes[K85_THEME_COUNT] = {
     {"Red",         0x6B0A14, 0xFFFFFF, 0xFFD54F, true,  "bolt"},
 };
 
-#define K85_CUSTOM_THEME_MAX 8
-#define K85_THEMES_DIR "/littlefs"
-/* K85NY13: the New Year theme is now a normal entry of k85_themes[] */   // K85NY5
+#define K85_CUSTOM_THEME_MAX 16          // K85TH3: was 8 (files.cpp K85_CUSTOM_THEME_MAX_HINT must match)
+#define K85_THEMES_DIR  "/littlefs"
+#define K85_THEMES_DIR2 "/littlefs/themes"   // K85TH3: KStore saves .thm here
+#define THM_MAX_BYTES   8192
 
 static k85_theme_t s_custom_themes[K85_CUSTOM_THEME_MAX];
 static char s_custom_names[K85_CUSTOM_THEME_MAX][24];
 static char s_custom_icons[K85_CUSTOM_THEME_MAX][8];
+static char s_custom_files[K85_CUSTOM_THEME_MAX][40];
+static char s_custom_paths[K85_CUSTOM_THEME_MAX][64];
 static int s_custom_count = 0;
 
 static bool parse_theme_line(const char *line, k85_theme_t *out, char *name_buf, char *icon_buf) {
@@ -61,13 +65,14 @@ static bool parse_theme_line(const char *line, k85_theme_t *out, char *name_buf,
     return true;
 }
 
-static void k85_load_legacy_themes(void) {   // K85TH2: the old one-line loader
+// the old one-line loader
+static void k85_load_legacy_themes(void) {
     s_custom_count = 0;
 
     struct stat st;
     if (stat(K85_THEMES_DIR, &st) != 0) {
         mkdir(K85_THEMES_DIR, 0755);
-        return; // РїР°РїРєР° С‚РѕР»СЊРєРѕ С‡С‚Рѕ СЃРѕР·РґР°РЅР°, С„Р°Р№Р»РѕРІ С‚Р°Рј РµС‰С‘ РЅРµС‚
+        return;
     }
 
     DIR *d = opendir(K85_THEMES_DIR);
@@ -92,6 +97,8 @@ static void k85_load_legacy_themes(void) {   // K85TH2: the old one-line loader
             if (parse_theme_line(line, &theme,
                                   s_custom_names[s_custom_count],
                                   s_custom_icons[s_custom_count])) {
+                snprintf(s_custom_files[s_custom_count], sizeof(s_custom_files[0]), "%.39s", ent->d_name);
+                snprintf(s_custom_paths[s_custom_count], sizeof(s_custom_paths[0]), "%.63s", full);
                 s_custom_themes[s_custom_count] = theme;
                 s_custom_count++;
             }
@@ -101,9 +108,17 @@ static void k85_load_legacy_themes(void) {   // K85TH2: the old one-line loader
     closedir(d);
 }
 
-// ===== K85TH2: key=value themes =====
-struct ThemeOv { uint32_t val[32]; uint64_t set; };
-static ThemeOv s_ov[K85_CUSTOM_THEME_MAX];
+// ===== K85TH2/3: key=value themes =====
+#define ROLE_MAX 64
+struct ThemeOv {
+    uint32_t val[ROLE_MAX];
+    uint64_t set;
+    char wall[3][48];
+    uint8_t wall_dim[3];
+    char banner[48];
+    uint8_t banner_dim;
+};
+static EXT_RAM_BSS_ATTR ThemeOv s_ov[K85_CUSTOM_THEME_MAX];
 static int s_theme_gen = 1;
 
 #define ROLE(n) { #n, &k85_theme_ex_t::n }
@@ -115,8 +130,10 @@ static const struct { const char *key; uint32_t k85_theme_ex_t::*m; } k_roles[] 
     ROLE(orn1), ROLE(orn2), ROLE(orn3), ROLE(orn4), ROLE(orn_off),
     ROLE(gar1), ROLE(gar2), ROLE(gar3), ROLE(gar4), ROLE(gar_off), ROLE(gar_wire),
     ROLE(hat), ROLE(hat_trim),
+    ROLE(sel_bg), ROLE(page_num), ROLE(lock_top), ROLE(lock_bot), ROLE(lock_snow1), ROLE(lock_snow2), ROLE(lock_snow3),
 };
 #define ROLE_N ((int)(sizeof(k_roles) / sizeof(k_roles[0])))
+static_assert(ROLE_N <= ROLE_MAX, "too many theme roles (the mask is 64 bits)");
 
 static int hexd(char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -144,6 +161,14 @@ static uint32_t mixc(uint32_t a, uint32_t b, int pb) {
     const uint32_t g = (((a >> 8) & 255) * pa + ((b >> 8) & 255) * pb) / 100;
     const uint32_t bl = ((a & 255) * pa + (b & 255) * pb) / 100;
     return (r << 16) | (g << 8) | bl;
+}
+
+static uint8_t clamp_dim(int d) { return (uint8_t)(d < 0 ? 0 : (d > 90 ? 90 : d)); }
+
+static bool safe_img(const char *s) {
+    if (!s[0] || strlen(s) > 47) return false;
+    if (strstr(s, "..") || strchr(s, '/') || strchr(s, '\\')) return false;
+    return true;
 }
 
 static void ex_defaults(k85_theme_ex_t *x, const k85_theme_t *t) {
@@ -178,19 +203,84 @@ static void ex_defaults(k85_theme_ex_t *x, const k85_theme_t *t) {
     x->gar_wire = 0x2A6B3A;
     x->hat = 0xE63946;
     x->hat_trim = 0xFFFFFF;
+    x->sel_bg = t->accent;
+    x->page_num = 0xAAAAAA;
+    x->lock_top = 0x000510;
+    x->lock_bot = 0x103050;
+    x->lock_snow1 = 0xFFFFFF;
+    x->lock_snow2 = 0xCCE6FF;
+    x->lock_snow3 = 0xE6F2FF;
+    for (int i = 0; i < 3; i++) { x->wall[i][0] = 0; x->wall_dim[i] = 40; }
+    x->banner[0] = 0;
+    x->banner_dim = 40;
+}
+
+// whole small text file into PSRAM (nullptr = missing / empty / too big)
+static char *thm_read(const char *path) {
+    struct stat st;
+    if (stat(path, &st) != 0 || st.st_size <= 0 || st.st_size > THM_MAX_BYTES) return nullptr;
+    char *buf = (char *)heap_caps_malloc(THM_MAX_BYTES + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) return nullptr;
+    FILE *f = fopen(path, "r");
+    const size_t n = f ? fread(buf, 1, THM_MAX_BYTES, f) : 0;
+    if (f) fclose(f);
+    buf[n] = 0;
+    return buf;
+}
+
+// next meaningful line: key (lower-case) + value; val == nullptr for a line without "=" / ":"
+static bool thm_next(char **pp, char **key, char **val) {
+    char *p = *pp;
+    while (*p) {
+        char *e = strchr(p, '\n');
+        char *next = e ? e + 1 : p + strlen(p);
+        if (e) *e = 0;
+        while (*p == ' ' || *p == '\t' || *p == '\r') p++;
+        size_t l = strlen(p);
+        while (l && (p[l - 1] == '\r' || p[l - 1] == ' ' || p[l - 1] == '\t')) p[--l] = 0;
+        *pp = next;
+        if (l && p[0] != '#' && !(p[0] == '/' && p[1] == '/')) {
+            char *sep = strchr(p, '=');
+            if (!sep) sep = strchr(p, ':');
+            if (!sep) { *key = p; *val = nullptr; return true; }
+            *sep = 0;
+            char *k = p;
+            char *v = sep + 1;
+            size_t kl = strlen(k);
+            while (kl && (k[kl - 1] == ' ' || k[kl - 1] == '\t')) k[--kl] = 0;
+            while (*v == ' ' || *v == '\t') v++;
+            for (char *q = k; *q; q++) *q = (char)tolower((unsigned char)*q);
+            *key = k;
+            *val = v;
+            return true;
+        }
+        p = next;
+    }
+    *pp = p;
+    return false;
+}
+
+// wall_lock / wall_main / wall_sys (+ _dim), banner, banner_dim
+static void media_key(ThemeOv *ov, const char *key, const char *val) {
+    static const char *const slot[3] = { "lock", "main", "sys" };
+    char k[24];
+    for (int i = 0; i < 3; i++) {
+        snprintf(k, sizeof(k), "wall_%s", slot[i]);
+        if (!strcmp(key, k)) { if (safe_img(val)) snprintf(ov->wall[i], sizeof(ov->wall[i]), "%s", val); return; }
+        snprintf(k, sizeof(k), "wall_%s_dim", slot[i]);
+        if (!strcmp(key, k)) { ov->wall_dim[i] = clamp_dim(atoi(val)); return; }
+    }
+    if (!strcmp(key, "banner")) { if (safe_img(val)) snprintf(ov->banner, sizeof(ov->banner), "%s", val); }
+    else if (!strcmp(key, "banner_dim")) ov->banner_dim = clamp_dim(atoi(val));
 }
 
 // reads a key=value theme; false = not such a file (or a legacy one-line theme, which the old loader handles)
 static bool kv_theme_file(const char *path, const char *fname, k85_theme_t *th, char *nm, char *ic, ThemeOv *ov) {
-    struct stat st;
-    if (stat(path, &st) != 0 || st.st_size <= 0 || st.st_size > 4096) return false;
-    char *buf = (char *)heap_caps_malloc(4097, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    char *buf = thm_read(path);
     if (!buf) return false;
-    FILE *f = fopen(path, "r");
-    const size_t n = f ? fread(buf, 1, 4096, f) : 0;
-    if (f) fclose(f);
-    buf[n] = 0;
-    ov->set = 0;
+    memset(ov, 0, sizeof(*ov));
+    for (int i = 0; i < 3; i++) ov->wall_dim[i] = 40;
+    ov->banner_dim = 40;
     snprintf(nm, 24, "%.23s", fname);
     snprintf(ic, 8, "bolt");
     th->name = nm;
@@ -200,60 +290,55 @@ static bool kv_theme_file(const char *path, const char *fname, k85_theme_t *th, 
     th->dark = true;
     th->batt_icon = ic;
     bool got_bg = false, got_fg = false, got_ac = false, legacy = false, first = true;
-    char *p = buf;
-    while (*p && !legacy) {
-        char *e = strchr(p, '\n');
-        char *next = e ? e + 1 : p + strlen(p);
-        if (e) *e = 0;
-        while (*p == ' ' || *p == '\t' || *p == '\r') p++;
-        size_t l = strlen(p);
-        while (l && (p[l - 1] == '\r' || p[l - 1] == ' ' || p[l - 1] == '\t')) p[--l] = 0;
-        if (l && p[0] != '#' && !(p[0] == '/' && p[1] == '/')) {
-            char *sep = strchr(p, '=');
-            if (!sep) sep = strchr(p, ':');
-            if (!sep) {
-                if (first && strchr(p, '|')) legacy = true;
-            } else {
-                *sep = 0;
-                char *key = p;
-                char *val = sep + 1;
-                size_t kl = strlen(key);
-                while (kl && (key[kl - 1] == ' ' || key[kl - 1] == '\t')) key[--kl] = 0;
-                while (*val == ' ' || *val == '\t') val++;
-                for (char *c = key; *c; c++) *c = (char)tolower((unsigned char)*c);
-                uint32_t col = 0;
-                if (!strcmp(key, "name")) snprintf(nm, 24, "%.23s", val);
-                else if (!strcmp(key, "dark")) th->dark = (val[0] == '1' || val[0] == 't' || val[0] == 'T' || val[0] == 'y' || val[0] == 'Y');
-                else if (!strcmp(key, "icon")) snprintf(ic, 8, "%s", !strncmp(val, "bar", 3) ? "bar" : "bolt");
-                else if (!strcmp(key, "bg") && parse_col(val, &col)) { th->bg = col; got_bg = true; }
-                else if (!strcmp(key, "fg") && parse_col(val, &col)) { th->fg = col; got_fg = true; }
-                else if (!strcmp(key, "accent") && parse_col(val, &col)) { th->accent = col; got_ac = true; }
-                else {
-                    for (int i = 0; i < ROLE_N; i++) {
-                        if (!strcmp(key, k_roles[i].key) && parse_col(val, &col)) { ov->val[i] = col; ov->set |= (1ULL << i); break; }
-                    }
-                }
-            }
+    char *p = buf, *key, *val;
+    while (thm_next(&p, &key, &val)) {
+        if (!val) {
+            if (first && strchr(key, '|')) { legacy = true; break; }
             first = false;
+            continue;
         }
-        p = next;
+        first = false;
+        uint32_t col = 0;
+        if (!strcmp(key, "name")) { if (val[0]) snprintf(nm, 24, "%.23s", val); }
+        else if (!strcmp(key, "dark")) th->dark = (val[0] == '1' || val[0] == 't' || val[0] == 'T' || val[0] == 'y' || val[0] == 'Y');
+        else if (!strcmp(key, "icon")) snprintf(ic, 8, "%s", !strncmp(val, "bar", 3) ? "bar" : "bolt");
+        else if (!strcmp(key, "bg") && parse_col(val, &col)) { th->bg = col; got_bg = true; }
+        else if (!strcmp(key, "fg") && parse_col(val, &col)) { th->fg = col; got_fg = true; }
+        else if (!strcmp(key, "accent") && parse_col(val, &col)) { th->accent = col; got_ac = true; }
+        else if (!strncmp(key, "wall_", 5) || !strncmp(key, "banner", 6)) media_key(ov, key, val);
+        else {
+            for (int i = 0; i < ROLE_N; i++) {
+                if (!strcmp(key, k_roles[i].key) && parse_col(val, &col)) { ov->val[i] = col; ov->set |= (1ULL << i); break; }
+            }
+        }
     }
     heap_caps_free(buf);
     return !legacy && got_bg && got_fg && got_ac;
 }
 
-static void load_kv_themes(void) {
-    DIR *d = opendir(K85_THEMES_DIR);
+int k85_theme_find_by_file(const char *fname) {
+    if (!fname) return -1;
+    for (int i = 0; i < s_custom_count; i++) {
+        if (!strcasecmp(s_custom_files[i], fname)) return K85_THEME_COUNT + i;
+    }
+    return -1;
+}
+
+static void load_kv_dir(const char *dir) {
+    DIR *d = opendir(dir);
     if (!d) return;
     struct dirent *ent;
     while ((ent = readdir(d)) != nullptr && s_custom_count < K85_CUSTOM_THEME_MAX) {
         const size_t l = strlen(ent->d_name);
-        if (l < 5 || strcasecmp(ent->d_name + l - 4, ".thm") != 0) continue;
+        if (l < 5 || l >= sizeof(s_custom_files[0]) || strcasecmp(ent->d_name + l - 4, ".thm") != 0) continue;
+        if (k85_theme_find_by_file(ent->d_name) >= 0) continue;   // already loaded (other folder / old format)
         char full[192];
-        snprintf(full, sizeof(full), "%s/%s", K85_THEMES_DIR, ent->d_name);
+        snprintf(full, sizeof(full), "%s/%s", dir, ent->d_name);
         const int i = s_custom_count;
         k85_theme_t th = {};
         if (kv_theme_file(full, ent->d_name, &th, s_custom_names[i], s_custom_icons[i], &s_ov[i])) {
+            snprintf(s_custom_files[i], sizeof(s_custom_files[0]), "%s", ent->d_name);
+            snprintf(s_custom_paths[i], sizeof(s_custom_paths[0]), "%.63s", full);
             s_custom_themes[i] = th;
             s_custom_count++;
         }
@@ -261,11 +346,64 @@ static void load_kv_themes(void) {
     closedir(d);
 }
 
+// colours of one part of a theme file (BIOS / GRUB screens): "<part>.bg" etc. first, then bg / fg / accent
+bool k85_thm_file_colors(const char *path, const char *part, uint32_t *bg, uint32_t *fg, uint32_t *ac) {
+    char *buf = thm_read(path);
+    if (!buf) return false;
+    static const char *const nm[3] = { "bg", "fg", "accent" };
+    char kk[3][20];
+    for (int i = 0; i < 3; i++) snprintf(kk[i], sizeof(kk[i]), "%s.%s", part, nm[i]);
+    uint32_t gen[3] = {0, 0, 0}, prt[3] = {0, 0, 0};
+    bool hg[3] = {false, false, false}, hp[3] = {false, false, false};
+    bool any = false, first = true;
+    char *p = buf, *key, *val;
+    while (thm_next(&p, &key, &val)) {
+        if (!val) {
+            if (first && strchr(key, '|')) {   // old one-line theme: name|BG|FG|ACCENT|...
+                char *f[4] = { key, nullptr, nullptr, nullptr };
+                int n = 1;
+                char *t = key;
+                while (n < 4) {
+                    char *bar = strchr(t, '|');
+                    if (!bar) break;
+                    *bar = 0;
+                    t = bar + 1;
+                    f[n++] = t;
+                }
+                if (n >= 4) {
+                    *bg = (uint32_t)strtoul(f[1], nullptr, 16);
+                    *fg = (uint32_t)strtoul(f[2], nullptr, 16);
+                    *ac = (uint32_t)strtoul(f[3], nullptr, 16);
+                    any = true;
+                }
+                break;
+            }
+            first = false;
+            continue;
+        }
+        first = false;
+        uint32_t c = 0;
+        if (!parse_col(val, &c)) continue;
+        for (int i = 0; i < 3; i++) {
+            if (!strcmp(key, nm[i])) { gen[i] = c; hg[i] = true; }
+            else if (!strcmp(key, kk[i])) { prt[i] = c; hp[i] = true; }
+        }
+    }
+    heap_caps_free(buf);
+    uint32_t *out[3] = { bg, fg, ac };
+    for (int i = 0; i < 3; i++) {
+        if (hp[i]) { *out[i] = prt[i]; any = true; }
+        else if (hg[i]) { *out[i] = gen[i]; any = true; }
+    }
+    return any;
+}
+
 void k85_themes_load_custom(void) {
     memset(s_ov, 0, sizeof(s_ov));
     s_theme_gen++;
     k85_load_legacy_themes();
-    load_kv_themes();
+    load_kv_dir(K85_THEMES_DIR);
+    load_kv_dir(K85_THEMES_DIR2);
     s_theme_gen++;
 }
 
@@ -283,12 +421,17 @@ const k85_theme_ex_t *k85_get_theme_ex(void) {
             for (int i = 0; i < ROLE_N; i++) {
                 if (o.set & (1ULL << i)) cur.*(k_roles[i].m) = o.val[i];
             }
+            for (int i = 0; i < 3; i++) {
+                if (o.wall[i][0]) { snprintf(cur.wall[i], sizeof(cur.wall[i]), "%s", o.wall[i]); cur.wall_dim[i] = o.wall_dim[i]; }
+            }
+            if (o.banner[0]) { snprintf(cur.banner, sizeof(cur.banner), "%s", o.banner); cur.banner_dim = o.banner_dim; }
         }
         cur_idx = idx;
         cur_gen = s_theme_gen;
     }
     return &cur;
 }
+
 int k85_theme_count(void) {
     return K85_THEME_COUNT + s_custom_count;
 }
@@ -305,7 +448,6 @@ const k85_theme_t *k85_get_theme_by_index(int idx) {
 }
 
 const k85_theme_t *k85_get_theme(void) {
-    /* K85NY13: no forced theme any more */   // K85NY5
     return k85_get_theme_by_index(g_config.theme_idx);
 }
 
@@ -313,6 +455,57 @@ uint32_t k85_get_bg(void)     { return k85_get_theme()->bg; }
 uint32_t k85_get_fg(void)     { return k85_get_theme()->fg; }
 uint32_t k85_get_accent(void) { return k85_get_theme()->accent; }
 
+// K85TH4: the GRUB screen and the BIOS read their colours from /littlefs/grub/theme.thm and /littlefs/bios/theme.thm.
+// Copies the active theme there (a built-in theme becomes a small generated file). Nothing is written when the file is already identical.
+static bool thm_put(const char *dst, const char *data, size_t n) {
+    char *old = (char *)heap_caps_malloc(THM_MAX_BYTES + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (old) {
+        bool same = false;
+        FILE *f = fopen(dst, "rb");
+        if (f) {
+            const size_t m = fread(old, 1, THM_MAX_BYTES + 1, f);
+            fclose(f);
+            same = (m == n && memcmp(old, data, n) == 0);
+        }
+        heap_caps_free(old);
+        if (same) return true;
+    }
+    char tmp[72];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", dst);
+    FILE *o = fopen(tmp, "wb");
+    if (!o) return false;
+    bool ok = (fwrite(data, 1, n, o) == n);
+    if (fclose(o) != 0) ok = false;
+    if (!ok) { remove(tmp); return false; }
+    remove(dst);
+    return rename(tmp, dst) == 0;
+}
+
+void k85_theme_sync_boot(void) {
+    int idx = g_config.theme_idx;
+    const int total = k85_theme_count();
+    if (idx >= total) idx = total - 1;
+    if (idx < 0) idx = 0;
+    char *buf = (char *)heap_caps_malloc(THM_MAX_BYTES + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) return;
+    size_t n = 0;
+    if (idx >= K85_THEME_COUNT) {
+        FILE *f = fopen(s_custom_paths[idx - K85_THEME_COUNT], "rb");
+        if (f) { n = fread(buf, 1, THM_MAX_BYTES, f); fclose(f); }
+        if (n && !memchr(buf, '=', n)) n = 0;          // an old one-line theme: generate the file instead
+    }
+    if (n == 0) {
+        const k85_theme_t *t = k85_get_theme_by_index(idx);
+        const int w = snprintf(buf, 120, "bg=#%06X\nfg=#%06X\naccent=#%06X\n", (unsigned)(t->bg & 0xFFFFFF), (unsigned)(t->fg & 0xFFFFFF), (unsigned)(t->accent & 0xFFFFFF));
+        n = w > 0 ? (size_t)w : 0;
+    }
+    if (n) {
+        mkdir("/littlefs/grub", 0755);
+        mkdir("/littlefs/bios", 0755);
+        thm_put("/littlefs/grub/theme.thm", buf, n);
+        thm_put("/littlefs/bios/theme.thm", buf, n);
+    }
+    heap_caps_free(buf);
+}
+
 #pragma GCC diagnostic pop
-
-

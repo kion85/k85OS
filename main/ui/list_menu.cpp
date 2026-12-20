@@ -83,7 +83,7 @@ static void draw_list_plain(const char *title, const char *const items[], int co
         format_label(label, sizeof(label), items[i], score_keys, i);
         int yy = start_y + (i - scroll) * line_h;
         if (i == sel) {
-            M5.Display.setTextColor(k85_get_theme_ex()->sel_fg, accent);
+            M5.Display.setTextColor(k85_get_theme_ex()->sel_fg, k85_get_theme_ex()->sel_bg);
             M5.Display.setCursor(4, yy);
             M5.Display.printf(">%s", label);
         } else {
@@ -117,10 +117,10 @@ static void draw_list_icons(const char *title, const char *const items[], int co
         int yy = start_y + (i - scroll) * line_h;
         bool is_sel = (i == sel);
         if (is_sel) {
-            M5.Display.fillRoundRect(2, yy - 2, W - 4, 16, 4, accent);
+            M5.Display.fillRoundRect(2, yy - 2, W - 4, 16, 4, k85_get_theme_ex()->sel_bg);
         }
         uint32_t item_fg = is_sel ? k85_get_theme_ex()->sel_fg : fg;
-        uint32_t item_bg = is_sel ? accent : bg;
+        uint32_t item_bg = is_sel ? k85_get_theme_ex()->sel_bg : bg;
         draw_item_icon(icon_fn, 14, yy + 6, 8, items[i], item_fg, item_bg);
         k85_wall_text(item_fg, item_bg);
         M5.Display.setCursor(26, yy + 2);
@@ -162,10 +162,10 @@ static void draw_list_grid(const char *title, const char *const items[], int cou
         bool is_sel = (i == sel);
         if (is_sel) {
             M5.Display.fillRoundRect(col * cell_w + 3, start_y + row * cell_h + 2,
-                                      cell_w - 6, cell_h - 4, 6, accent);
+                                      cell_w - 6, cell_h - 4, 6, k85_get_theme_ex()->sel_bg);
         }
         uint32_t item_fg = is_sel ? k85_get_theme_ex()->sel_fg : fg;
-        uint32_t item_bg = is_sel ? accent : bg;
+        uint32_t item_bg = is_sel ? k85_get_theme_ex()->sel_bg : bg;
         draw_item_icon(icon_fn, cx, cy, 12, items[i], item_fg, item_bg);
 
         char label[64];
@@ -183,7 +183,7 @@ static void draw_list_grid(const char *title, const char *const items[], int cou
         M5.Display.print(short_label);
     }
 
-    M5.Display.setTextColor(0xAAAAAA, bg);
+    M5.Display.setTextColor(k85_get_theme_ex()->page_num, bg);
     if (page_count > 1) {
         char pg[32];
         snprintf(pg, sizeof(pg), "%d/%d", page + 1, page_count);

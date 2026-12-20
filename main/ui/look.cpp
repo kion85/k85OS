@@ -51,6 +51,11 @@ static Surf s_img;   // background of a lock scene
 
 static const char *tag_for(int slot) { return slot == 0 ? "lock" : (slot == 1 ? "main" : "sys"); }
 static int clamp_dim(int d) { return d < 0 ? 0 : (d > 90 ? 90 : d); }
+// K85TH3: wallpapers / banner of the active theme are used when the user has not chosen his own
+static const char *wall_name(int slot) { return s_cfg.wall[slot][0] ? s_cfg.wall[slot] : k85_get_theme_ex()->wall[slot]; }
+static int wall_dim(int slot) { return s_cfg.wall[slot][0] ? (int)s_cfg.dim[slot] : (int)k85_get_theme_ex()->wall_dim[slot]; }
+static const char *banner_name(void) { return s_cfg.banner[0] ? s_cfg.banner : k85_get_theme_ex()->banner; }
+static int banner_dim(void) { return s_cfg.banner[0] ? (int)s_cfg.bdim : (int)k85_get_theme_ex()->banner_dim; }
 
 // ---------------- settings file ----------------
 static void cfg_load(void) {
@@ -270,15 +275,15 @@ static int surf_build(Surf &s, const char *name, int dim, int w, int h, const ch
 // ---------------- public drawing API ----------------
 bool k85_wall_active(K85WallSlot slot) {
     cfg_load();
-    if (!s_cfg.wall[slot][0]) return false;
+    if (!wall_name(slot)[0]) return false;
     const Surf &s = s_wall[slot];
     return !(s.serial == s_serial && s.failed);
 }
 
 void k85_wall_draw(K85WallSlot slot, uint32_t fallback_bg) {
     cfg_load();
-    if (s_cfg.wall[slot][0]) {
-        int e = surf_build(s_wall[slot], s_cfg.wall[slot], s_cfg.dim[slot], M5.Display.width(), M5.Display.height(), tag_for(slot));
+    if (wall_name(slot)[0]) {
+        int e = surf_build(s_wall[slot], wall_name(slot), wall_dim(slot), M5.Display.width(), M5.Display.height(), tag_for(slot));
         if (e == LOOK_OK && s_wall[slot].cv) { s_wall[slot].cv->pushSprite(&M5.Display, 0, 0); return; }
     }
     M5.Display.fillScreen(fallback_bg);
@@ -291,15 +296,15 @@ void k85_wall_text(uint32_t fg, uint32_t bg) {
 
 bool k85_banner_active(void) {
     cfg_load();
-    if (!s_cfg.banner[0]) return false;
+    if (!banner_name()[0]) return false;
     return !(s_ban.serial == s_serial && s_ban.failed);
 }
 
 bool k85_banner_draw(int x0, int wpart) {
     cfg_load();
-    if (!s_cfg.banner[0]) return false;
+    if (!banner_name()[0]) return false;
     int w = M5.Display.width();
-    if (surf_build(s_ban, s_cfg.banner, s_cfg.bdim, w, BANNER_H, "ban") != LOOK_OK || !s_ban.cv) return false;
+    if (surf_build(s_ban, banner_name(), banner_dim(), w, BANNER_H, "ban") != LOOK_OK || !s_ban.cv) return false;
     M5.Display.setClipRect(x0, 0, wpart, BANNER_H);
     s_ban.cv->pushSprite(&M5.Display, 0, 0);
     M5.Display.clearClipRect();
@@ -428,8 +433,8 @@ void k85_wall_text_main(uint32_t fg, uint32_t bg) {
 
 bool k85_wall_push(K85WallSlot slot, lgfx::LovyanGFX *dst) {
     cfg_load();
-    if (!s_cfg.wall[slot][0]) return false;
-    int e = surf_build(s_wall[slot], s_cfg.wall[slot], s_cfg.dim[slot], M5.Display.width(), M5.Display.height(), tag_for(slot));
+    if (!wall_name(slot)[0]) return false;
+    int e = surf_build(s_wall[slot], wall_name(slot), wall_dim(slot), M5.Display.width(), M5.Display.height(), tag_for(slot));
     if (e != LOOK_OK || !s_wall[slot].cv) return false;
     s_wall[slot].cv->pushSprite(dst, 0, 0);
     return true;
