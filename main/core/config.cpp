@@ -20,6 +20,20 @@ static const char *TAG = "k85_cfg";
 
 // ============================ LittleFS ============================
 static bool s_fs_fixable = false;   // K85FS1: mount failed with ESP_FAIL (damaged filesystem), formatting may help
+#include "esp_partition.h"
+#include <cstring>
+// K85FS2: a partition that holds no LittleFS at all (a freshly flashed stick, M5Burner, the area of another firmware) is formatted without asking:
+// there is nothing of ours to lose. A damaged LittleFS (its superblock "littlefs" is there) is still never formatted silently.
+static bool fs_has_littlefs(void) {
+    const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, K85_LITTLEFS_PART_LABEL);
+    if (!p) return true;   // unknown: be careful, the boot screen asks
+    uint8_t b[16];
+    for (int blk = 0; blk < 2; blk++) {
+        if (esp_partition_read(p, (size_t)blk * 4096, b, sizeof(b)) == ESP_OK && memcmp(b + 8, "littlefs", 8) == 0) return true;
+    }
+    return false;
+}
+
 bool k85_fs_init(void) {
     esp_vfs_littlefs_conf_t conf = {
         .base_path = K85_LITTLEFS_BASE_PATH,
@@ -30,7 +44,13 @@ bool k85_fs_init(void) {
     esp_err_t err = esp_vfs_littlefs_register(&conf);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LittleFS mount failed: %s", esp_err_to_name(err));
-        s_fs_fixable = (err == ESP_FAIL);
+        s_fs_fixable = (err != ESP_ERR_NOT_FOUND);   // K85FS2: the library does not always return ESP_FAIL; any mount failure of an existing partition can be repaired
+        static bool s_fs_auto = false;
+        if (s_fs_fixable && !s_fs_auto && !fs_has_littlefs()) {
+            s_fs_auto = true;
+            ESP_LOGW(TAG, "no LittleFS on the partition: formatting it");
+            if (esp_littlefs_format(K85_LITTLEFS_PART_LABEL) == ESP_OK) return k85_fs_init();
+        }
         return false;
     }
     if (!esp_littlefs_mounted(K85_LITTLEFS_PART_LABEL)) {
