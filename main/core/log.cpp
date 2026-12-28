@@ -1,4 +1,5 @@
 #include "log.h"
+#include "headless.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -40,6 +41,7 @@ void k85_log(const char *fmt, ...) {
     if (s_count < K85_LOG_MAX) s_count++;
     portEXIT_CRITICAL(&s_log_mux);
     snprintf(s_lines[k85_slot], K85_LOG_LINE_LEN, "%s", line);
+    k85_weblog_add(line);
 
     
     

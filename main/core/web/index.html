@@ -47,6 +47,29 @@ canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;i
 #ja b{position:absolute;width:48px;height:48px;line-height:48px;text-align:center;border-radius:10px;background:rgba(90,200,250,.22);border:1px solid #8fd3ff;color:#dff3ff;font-size:22px;touch-action:none}
 #jb{right:4vw;bottom:34px;width:96px;height:96px;line-height:96px;text-align:center;border-radius:48px;background:rgba(255,170,60,.3);border:2px solid #ffb04a;color:#ffd890;font:bold 16px ui-monospace,monospace}
 #jm{left:3vw;bottom:172px;width:36px;height:28px;line-height:28px;text-align:center;border-radius:6px;background:rgba(90,200,250,.22);color:#dff3ff;font-size:16px}
+/* K85VSTICK */
+#dv{display:none;position:fixed;box-sizing:border-box;background:var(--vc);box-shadow:inset 0 2px 3px rgba(255,255,255,.35),inset 0 -4px 8px rgba(0,0,0,.35),0 18px 50px rgba(0,0,0,.6)}
+#dv div{position:absolute;box-sizing:border-box;-webkit-user-select:none;user-select:none;touch-action:none}
+#vsS{background:#000;border-radius:8px}
+#vsA,#vsB,#vsAB{cursor:pointer;text-align:center;color:#fff;font-weight:bold;font-family:ui-monospace,monospace}
+#vsA{border-radius:50%;background:#2b3142;border:3px solid rgba(255,255,255,.25);box-shadow:0 4px 0 rgba(0,0,0,.45)}
+#vsB{border-radius:6px;background:#2b3142;border:1px solid rgba(255,255,255,.3)}
+#vsAB{border-radius:999px;background:var(--card);border:1px solid var(--line)}
+#dv div.on{background:#5ac8fa;box-shadow:none;transform:scale(.94)}
+#vsL{color:rgba(255,255,255,.7);font:bold 12px system-ui,sans-serif;text-align:center;pointer-events:none;white-space:nowrap}
+body.vs #pd,body.vs #pz{display:none!important}
+#tm{display:none;position:fixed;left:0;right:0;bottom:0;height:55vh;z-index:40;background:#05070d;border-top:1px solid var(--line);flex-direction:column}
+#th,#tf{display:flex;gap:6px;padding:6px}
+#th button,#tf button,#rc{background:rgba(40,52,92,.9);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+#th button.on{border-color:var(--ac);color:var(--ac)}
+#to{flex:1;overflow:auto;margin:0;padding:6px 10px;font:12px/1.35 ui-monospace,monospace;color:#7be0a5;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
+#ti{flex:1;min-width:0;background:#000;color:#7be0a5;border:1px solid var(--line);border-radius:8px;padding:6px;font:14px ui-monospace,monospace}
+#rc{display:none;position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:45;color:#ff8080}
+/* K85VSORIG */
+#vsA{border-radius:7px;background:#1f6fd6;border:0;box-shadow:inset 0 2px 2px rgba(255,255,255,.3),0 3px 0 rgba(0,0,0,.35)}
+#vsB{border-radius:4px;background:#8a8f98;border:0}
+#dv #vsA.on{background:#0f4c9e}
+#dv #vsB.on{background:#5f646d}
 </style></head><body>
 <div id="st">&#9679;</div>
 <div id="m">подключение...</div>
@@ -62,8 +85,14 @@ canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;i
 <button id="bm">&#9835; Музыка</button>
 <h4>&#1057;&#1080;&#1089;&#1090;&#1077;&#1084;&#1072;</h4><button id="bk">&#8617; В систему (A+B)</button>
 <button id="bb">&#9881; BIOS</button>
+<button id="bfw">&#11014; Обновить прошивку</button>
 <button id="br">&#9211; Reboot</button>
-<h4>&#1042;&#1080;&#1076;</h4><button id="bf">&#9974; Полный экран</button>
+<h4>&#1042;&#1080;&#1076;</h4><button id="btm">&#128421; Терминал и монитор</button>
+<button id="bsh">&#128247; Скриншот PNG</button>
+<button id="brec">&#9210; Запись видео</button>
+<button id="bf">&#9974; Полный экран</button>
+<button id="bv"></button>
+<button id="bk2">&#127912; Цвет корпуса</button>
 <button id="bc">&#127912; Цвета</button>
 <h4>&#1057;&#1077;&#1090;&#1100; &#1080; &#1088;&#1077;&#1078;&#1080;&#1084;</h4><button id="bw">&#128273; Пароль Wi-Fi</button>
 <div id="rm"></div>
@@ -130,7 +159,7 @@ function apply(a,nw,nh,r,enc,y0,y1){
 }
 async function loop(){
  while(T){
-  if(document.hidden){await new Promise(function(s){setTimeout(s,700)});continue}var dly=IDLE<6?60:(IDLE<25?120:220),ac=new AbortController(),tm=setTimeout(function(){ac.abort()},8000);
+  if(document.hidden||window.FWB){await new Promise(function(s){setTimeout(s,700)});continue}var dly=IDLE<6?60:(IDLE<25?120:220),ac=new AbortController(),tm=setTimeout(function(){ac.abort()},8000);
   try{
    var r=await fetch('/api/f?t='+T+'&v='+V,{signal:ac.signal});
    var buf=null;
@@ -265,4 +294,114 @@ setInterval(function(){if(padOn&&T&&(PS.a||PS.b))padSend(1)},120);
 function padMark(){[].forEach.call(document.querySelectorAll('[data-pm]'),function(b){b.style.borderColor=(b.getAttribute('data-pm')===PM)?'#fa4':'#66a'})}
 [].forEach.call(document.querySelectorAll('[data-pm]'),function(b){b.onclick=function(){PM=b.getAttribute('data-pm');localStorage.k85pad=PM;padSet(false);padSet(padWant&&PM!=='off');padMark();tip(PM==='btn'?'кнопки A/B по бокам во время игр':(PM==='zone'?'зоны: левая половина = B, правая = A':'кнопки игр выключены'),3500)}});
 padMark();
+
+/* K85VSTICK: drawn M5StickS3, the live screen sits inside, A/B drive /api/pad */
+var VS=localStorage.k85vs==='1',VC=+(localStorage.k85vc||0),vsKey='';
+var VCOL=['#b9bcc2','#e8742c','#3a4050'];
+var dv=document.createElement('div');dv.id='dv';
+dv.innerHTML='<div id="vsS"></div><div id="vsL">M5StickS3</div><div id="vsA"></div><div id="vsB"></div><div id="vsAB">обе</div>';
+document.body.insertBefore(dv,cv);
+var $v=function(i){return document.getElementById(i)};
+function vsPlace(el,x,y,w,h,s){el.style.left=x*s+'px';el.style.top=y*s+'px';el.style.width=w*s+'px';el.style.height=h*s+'px';el.style.lineHeight=h*s+'px'}
+function vsLayout(){
+ var on=VS&&cv.style.display==='block';
+ var key=[on,LR,cv.width,cv.height,innerWidth,innerHeight,jon,VC].join();
+ if(key===vsKey)return;vsKey=key;
+ document.body.classList.toggle('vs',VS);
+ dv.style.display=on?'block':'none';
+ if(!on){cv.style.left=cv.style.top=cv.style.width=cv.style.height='';return}
+ var land=cv.width>cv.height,W=land?463:231,H=land?231:463;
+ var P=land?{S:[40,48,240,135],A:[320,60,85,110],B:[150,-8,80,12],L:[110,196,100,20]}
+           :{S:[48,40,135,240],A:[60,320,110,85],B:[227,150,12,80],L:[65,425,100,20]};
+ if(LR&2)for(var k in P){var p=P[k];p[0]=W-p[0]-p[2];p[1]=H-p[1]-p[3]}
+ var ah=innerHeight-(jon?190:0),s=Math.min(innerWidth/(W+40),ah/(H+120),4);
+ var x=(innerWidth-W*s)/2,y=Math.max(40,(ah-H*s)/2);
+ dv.style.left=x+'px';dv.style.top=y+'px';dv.style.width=W*s+'px';dv.style.height=H*s+'px';
+ dv.style.borderRadius=22*s+'px';dv.style.setProperty('--vc',VCOL[VC%VCOL.length]);
+ var S=P.S;
+ vsPlace($v('vsS'),S[0]-5,S[1]-5,S[2]+10,S[3]+10,s);
+ vsPlace($v('vsA'),P.A[0],P.A[1],P.A[2],P.A[3],s);$v('vsA').style.fontSize=20*s+'px';
+ vsPlace($v('vsB'),P.B[0],P.B[1],P.B[2],P.B[3],s);$v('vsB').style.fontSize=10*s+'px';
+ vsPlace($v('vsL'),P.L[0],P.L[1],P.L[2],P.L[3],s);$v('vsL').style.fontSize=10*s+'px';
+ $v('vsL').style.color=VC%VCOL.length===0?'#333':'#fff';
+ vsPlace($v('vsAB'),W/2-35,H+22,70,26,s);$v('vsAB').style.fontSize=12*s+'px';
+ cv.style.left=x+S[0]*s+'px';cv.style.top=y+S[1]*s+'px';cv.style.width=S[2]*s+'px';cv.style.height=S[3]*s+'px';
+}
+setInterval(vsLayout,150);addEventListener('resize',vsLayout);
+var vsT={a:0,b:0},vsR={a:0,b:0};
+function vsMark(){$v('vsA').classList.toggle('on',!!PS.a);$v('vsB').classList.toggle('on',!!PS.b);$v('vsAB').classList.toggle('on',!!(PS.a&&PS.b))}
+function vsDown(keys){keys.forEach(function(k){clearTimeout(vsR[k]);vsT[k]=Date.now();PS[k]=1});vsMark();padSend(1)}
+function vsUp(keys){keys.forEach(function(k){if(!PS[k])return;clearTimeout(vsR[k]);vsR[k]=setTimeout(function(){PS[k]=0;vsMark();padSend(1)},Math.max(0,110-(Date.now()-vsT[k])))})}
+function vsBtn(id,keys){
+ var el=$v(id);
+ el.addEventListener('pointerdown',function(e){e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}vsDown(keys)});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){el.addEventListener(n,function(){vsUp(keys)})});
+ el.addEventListener('contextmenu',function(e){e.preventDefault()});
+}
+vsBtn('vsA',['a']);vsBtn('vsB',['b']);vsBtn('vsAB',['a','b']);
+addEventListener('keydown',function(e){if(!VS||!T||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='KeyA')vsDown(['a']);if(e.code==='KeyB')vsDown(['b'])});
+addEventListener('keyup',function(e){if(e.code==='KeyA')vsUp(['a']);if(e.code==='KeyB')vsUp(['b'])});
+addEventListener('blur',function(){vsUp(['a','b'])});
+setInterval(function(){if(VS&&T&&(PS.a||PS.b))padSend(1)},120);
+function vsText(){$v('bv').textContent='\uD83D\uDCF1 Виртуальный стик: '+(VS?'вкл':'выкл')}
+$v('bv').onclick=function(){vsUp(['a','b']);VS=!VS;localStorage.k85vs=VS?'1':'0';vsText();vsLayout();pp.style.display='none'};
+$v('bk2').onclick=function(){VC=(VC+1)%VCOL.length;localStorage.k85vc=VC;vsLayout()};
+vsText();
+
+/* K85_WEBTERM: terminal, monitor, PNG screenshot, video recording */
+function el(tag,id,txt){var e=document.createElement(tag);if(id)e.id=id;if(txt)e.textContent=txt;return e}
+var tm=el('div','tm');
+tm.innerHTML='<div id="th"><button id="t1">Терминал</button><button id="t2">Монитор</button><span style="flex:1"></span><button id="t3">очистить</button><button id="t4">&#10005;</button></div><pre id="to"></pre><form id="tf"><input id="ti" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="70" placeholder="help"><button>Run</button></form>';
+document.body.appendChild(tm);
+var G=function(i){return document.getElementById(i)};
+var mode=1,TB={1:'',2:''},LS=0,busy=false,hist=[],hi=0,dec=new TextDecoder();
+function show(){var o=G('to'),end=o.scrollHeight-o.scrollTop-o.clientHeight<30;o.textContent=TB[mode];if(end)o.scrollTop=o.scrollHeight}
+function add(m,s){TB[m]=(TB[m]+s.replace(/\x1b\[[0-9;]*m/g,'').replace(/\r/g,'')).slice(-20000);if(m===mode)show()}
+function setMode(m){mode=m;G('tf').style.display=m===1?'flex':'none';G('t1').classList.toggle('on',m===1);G('t2').classList.toggle('on',m===2);show();G('to').scrollTop=1e9}
+G('t1').onclick=function(){setMode(1)};G('t2').onclick=function(){setMode(2)};
+G('t3').onclick=function(){TB[mode]='';show()};G('t4').onclick=function(){tm.style.display='none'};
+['keydown','keyup'].forEach(function(n){G('ti').addEventListener(n,function(e){e.stopPropagation();
+ if(n==='keydown'&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();hi=Math.max(0,Math.min(hist.length,hi+(e.key==='ArrowUp'?-1:1)));G('ti').value=hist[hi]||''}})});
+G('tf').onsubmit=function(e){e.preventDefault();var c=G('ti').value.trim();if(!c||!T)return;G('ti').value='';hist.push(c);hi=hist.length;add(1,'$ '+c+'\n');
+ fetch('/api/exec?t='+T+'&c='+encodeURIComponent(c)).then(function(r){return r.text()}).then(function(s){add(1,s||'(пусто)\n')}).catch(function(){add(1,'(нет связи)\n')})};
+setInterval(async function(){if(busy||!T||mode!==2||tm.style.display!=='flex')return;busy=true;
+ try{var r=await fetch('/api/log?t='+T+'&s='+LS);if(r.ok){var b=await r.arrayBuffer();LS=+r.headers.get('X-S');if(b.byteLength)add(2,dec.decode(b,{stream:true}))}}catch(_){}
+ busy=false},1000);
+function save(blob,ext){var a=el('a');a.href=URL.createObjectURL(blob);a.download='k85_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},10000)}
+function draw(c){var x=c.getContext('2d'),s=Math.min(c.width/cv.width,c.height/cv.height),w=cv.width*s,h=cv.height*s;x.imageSmoothingEnabled=false;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,(c.width-w)/2,(c.height-h)/2,w,h)}
+function big(k){var c=el('canvas');c.width=cv.width*k;c.height=cv.height*k;draw(c);return c}
+var rec=null,rt=null,t0=0,rc=el('button','rc');document.body.appendChild(rc);
+function recToggle(){
+ if(rec){rec.stop();return}
+ if(!window.MediaRecorder){tip('браузер не умеет записывать видео');return}
+ var c=big(4),mt=['video/mp4','video/webm;codecs=vp9','video/webm'].filter(function(m){return MediaRecorder.isTypeSupported(m)})[0],parts=[];
+ rec=new MediaRecorder(c.captureStream(15),mt?{mimeType:mt,videoBitsPerSecond:2500000}:{});
+ rec.ondataavailable=function(e){if(e.data.size)parts.push(e.data)};
+ rec.onstop=function(){clearInterval(rt);rc.style.display='none';var type=rec.mimeType;rec=null;save(new Blob(parts,{type:type}),type.indexOf('mp4')>=0?'mp4':'webm')};
+ t0=Date.now();rec.start(1000);rc.style.display='block';
+ rt=setInterval(function(){draw(c);rc.textContent='\u25CF REC '+Math.floor((Date.now()-t0)/1000)+' с \u2014 стоп'},66);
+}
+rc.onclick=recToggle;
+G('bsh').onclick=function(){pp.style.display='none';if(cv.style.display==='block')big(4).toBlob(function(b){save(b,'png')})};
+G('brec').onclick=function(){pp.style.display='none';recToggle()};
+G('btm').onclick=function(){pp.style.display='none';tm.style.display='flex';setMode(mode)};
+
+/* K85_WEBFW */
+(function(){
+ var inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='.bin,.sig';inp.style.display='none';document.body.appendChild(inp);
+ document.getElementById('bfw').onclick=function(){inp.value='';inp.click()};
+ inp.onchange=async function(){
+  var fs=[].slice.call(inp.files),bin=fs.find(function(f){return /\.bin$/i.test(f.name)}),sg=fs.find(function(f){return /\.sig$/i.test(f.name)});
+  if(!bin||!sg){tip('выберите сразу два файла: .bin и .bin.sig',6000);return}
+  var sig=(await sg.text()).trim();
+  if(!/^[0-9a-f]{128}$/i.test(sig)){tip('это не файл подписи',5000);return}
+  if(!T||!confirm('Прошить '+bin.name+'? Второй слот будет перезаписан.'))return;
+  pp.style.display='none';window.FWB=true;
+  var x=new XMLHttpRequest();x.open('POST','/api/fw?t='+T+'&sig='+sig);
+  x.upload.onprogress=function(e){if(e.lengthComputable)tip('прошивка '+Math.round(e.loaded*100/e.total)+'%',120000)};
+  x.onload=function(){window.FWB=false;tip(x.status===200?'подпись верна, стик перезагружается':'ошибка '+x.status+': '+x.responseText.slice(0,60),10000)};
+  x.onerror=function(){window.FWB=false;tip('связь оборвалась при прошивке',8000)};
+  x.send(bin);
+ };
+})();
 </script></body></html>

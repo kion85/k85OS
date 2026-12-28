@@ -9,6 +9,146 @@
 #include "sound.h"
 #include "config.h"
 #include "theme.h"
+#include "mp3_decode.h"
+#include "common.h"
+#include "wifi.h"
+#include "driver/gpio.h"
+#include "heavy_lock.h"
+#include "esp_http_client.h"
+#include "esp_crt_bundle.h"
+#include <sys/stat.h>
+
+// K85NYPS: the song comes from the GitHub release straight into PSRAM; a /littlefs/ny.mp3 wins if it exists
+inline volatile bool k85_ny_fetching = false;
+inline bool k85_ny_file_ok(void) {
+    struct stat st;
+    return stat("/littlefs/ny.mp3", &st) == 0 && st.st_size >= 100000;
+}
+inline const char *k85_ny_song_path(void) { return k85_ny_file_ok() ? "/littlefs/ny.mp3" : "psram:"; }   // K85NYFS
+inline bool k85_ny_song_missing(void) { return !k85_ny_file_ok() && !k85_mp3_has_mem(); }
+inline bool k85_ny_song_fetch(void) {
+    for (int i = 0; k85_ny_fetching && i < 300; i++) vTaskDelay(pdMS_TO_TICKS(100));   // K85NYVOL: wait for the background download
+    if (k85_mp3_has_mem()) return true;
+    if (k85_ny_fetching || !k85_wifi_is_connected()) return false;
+    K85HeavyLockGuard lock(5000);
+    if (!lock.held) return false;
+    k85_ny_fetching = true;
+    const long cap = 1500000;
+    esp_http_client_config_t cfg = {};
+    cfg.url = "https://github.com/kion85/apps_k85os/releases/download/music/ny.mp3";
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    cfg.buffer_size = 2048;
+    cfg.buffer_size_tx = 2048;
+    cfg.timeout_ms = 10000;
+    cfg.user_agent = "k85OS-device";
+    esp_http_client_handle_t h = esp_http_client_init(&cfg);
+    uint8_t *buf = (uint8_t *)heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    bool ok = false;
+    for (int hop = 0; h && buf && hop < 5; hop++) {
+        if (esp_http_client_open(h, 0) != ESP_OK) break;
+        const long len = (long)esp_http_client_fetch_headers(h);
+        const int code = esp_http_client_get_status_code(h);
+        if (code == 301 || code == 302 || code == 307 || code == 308) {
+            esp_http_client_set_redirection(h);
+            esp_http_client_close(h);
+            continue;
+        }
+        if (code != 200 || len > cap) break;
+        long got = 0;
+        int r;
+        while (got < cap && (r = esp_http_client_read(h, (char *)buf + got, (cap - got) > 2048 ? 2048 : (int)(cap - got))) > 0) got += r;
+        const bool mp3 = got >= 100000 && (!memcmp(buf, "ID3", 3) || (buf[0] == 0xFF && (buf[1] & 0xE0) == 0xE0));
+        if (mp3 && (len <= 0 || got == len)) {
+            uint8_t *fit = (uint8_t *)heap_caps_realloc(buf, (size_t)got, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            k85_mp3_set_mem(fit ? fit : buf, (size_t)got);
+            buf = nullptr;
+            ok = true;
+        }
+        break;
+    }
+    if (h) esp_http_client_cleanup(h);
+    if (buf) heap_caps_free(buf);
+    k85_ny_fetching = false;
+    return ok;
+}
+inline void k85_ny_fetch_task(void *) {
+    k85_ny_song_fetch();
+    vTaskDelete(nullptr);
+}
+inline void k85_ny_fetch_bg(void) {   // festive season only, one try per 10 minutes
+    static int64_t next = 0;
+    const int64_t now = esp_timer_get_time();
+    if (now < next || !k85_festive() || !k85_wifi_is_connected() || !k85_ny_song_missing()) return;
+    next = now + 600000000LL;
+    xTaskCreate(k85_ny_fetch_task, "k85_nyget", 8192, nullptr, 3, nullptr);
+}
+
+// dancing capybara: the move changes every 4 seconds
+inline void k85_ny_dancer(lgfx::LovyanGFX &d, int cx, int by, float t) {
+    const uint32_t brown = (uint32_t)0xA9743F, light = (uint32_t)0xCFA066, dark = (uint32_t)0x5A3A1E, red = (uint32_t)0xE63946, white = (uint32_t)0xFFFFFF;
+    const int move = (int)(t / 4.0f) % 4;   // 0 = one leg, 1 = clap, 2 = jump, 3 = sway
+    const int beat = (int)(t * 4.0f) & 1;
+    const int side = (int)(t * 2.0f) & 1;
+    int y = by - (beat ? 2 : 0), x = cx;
+    if (move == 2) y = by - (int)(fabsf(sinf(t * 6.2832f)) * 10.0f);
+    if (move == 3) x = cx + (int)(sinf(t * 6.2832f) * 5.0f);
+    const int lu = (move == 0 && !side) ? 7 : 0, ru_ = (move == 0 && side) ? 7 : 0;
+    d.fillRoundRect(x - 10 - lu / 2, y - 9 - lu, 7, 10, 3, dark);
+    d.fillRoundRect(x + 3 + ru_ / 2, y - 9 - ru_, 7, 10, 3, dark);
+    d.fillEllipse(x, y - 17, 13, 13, brown);
+    d.fillEllipse(x, y - 15, 8, 8, light);
+    if (move == 1) {
+        const int gap = beat ? 8 : 2;
+        d.fillRoundRect(x - gap - 6, y - 23, 7, 7, 3, dark);
+        d.fillRoundRect(x + gap, y - 23, 7, 7, 3, dark);
+    } else {
+        const int up = side ? 10 : 0;
+        d.fillRoundRect(x - 18, y - 20 - up, 8, 6, 3, dark);
+        d.fillRoundRect(x + 10, y - 30 + up, 8, 6, 3, dark);
+    }
+    d.fillCircle(x - 10, y - 40, 3, brown);
+    d.fillCircle(x + 10, y - 40, 3, brown);
+    d.fillRoundRect(x - 12, y - 42, 25, 18, 7, brown);
+    d.fillEllipse(x, y - 29, 8, 5, light);
+    d.fillRect(x - 4, y - 31, 2, 1, dark);
+    d.fillRect(x + 3, y - 31, 2, 1, dark);
+    d.fillRect(x - 7, y - 37, 2, 3, (uint32_t)0x000000);
+    d.fillRect(x + 6, y - 37, 2, 3, (uint32_t)0x000000);
+    d.fillTriangle(x - 8, y - 42, x + 8, y - 42, x + 5, y - 52, red);
+    d.fillRect(x - 9, y - 43, 19, 3, white);
+    d.fillCircle(x + 6, y - 52, 2, white);
+}
+
+// K85NYSONG: /littlefs/ny.mp3 plays in its own task during the show
+inline volatile bool k85_ny_song_on = false;
+inline volatile bool k85_ny_song_stop_req = false;
+inline void k85_ny_song_task(void *) {
+    while (!k85_ny_song_stop_req && k85_mp3_decode_and_feed_next_frame(nullptr)) vTaskDelay(1);
+    k85_ny_song_on = false;
+    vTaskDelete(nullptr);
+}
+inline bool k85_ny_song_start(void) {
+    K85Mp3Info info;
+    if (g_config.sound_muted || !k85_mp3_open(k85_ny_song_path(), &info)) return false;
+    k85_ny_song_stop_req = false;
+    k85_ny_song_on = true;
+    if (!k85_mp3_ring(true) || xTaskCreate(k85_ny_song_task, "k85_nysong", 6144, nullptr, 4, nullptr) != pdPASS) {
+        k85_ny_song_on = false;
+        k85_mp3_ring(false);
+        k85_mp3_close();
+        return false;
+    }
+    return true;
+}
+inline void k85_ny_song_stop(bool used) {
+    if (!used) return;
+    k85_ny_song_stop_req = true;
+    while (k85_ny_song_on) vTaskDelay(pdMS_TO_TICKS(10));
+    M5.Speaker.stop();
+    vTaskDelay(pdMS_TO_TICKS(30));
+    k85_mp3_ring(false);
+    k85_mp3_close();
+}
 #include "../ui/list_menu.h"
 
 #include "M5Unified.h"
@@ -26,6 +166,7 @@
 
 // K85NY15: automatic New Year theme: switched on once in the festive season, the old theme comes back afterwards
 static inline void k85_ny_theme_tick(void) {
+    k85_ny_fetch_bg();   // K85NYPS
     time_t n = time(nullptr);
     struct tm t;
     localtime_r(&n, &t);
@@ -65,7 +206,7 @@ inline bool k85_ny_midnight_due(void) {
     struct tm t;
     localtime_r(&n, &t);
     const int y = t.tm_year + 1900;
-    if (y < 2025 || done_year == y) return false;
+    if (y < 2027 || done_year == y) return false;
     if (t.tm_mon != 0 || t.tm_mday != 1 || t.tm_hour != 0 || t.tm_min >= 15) return false;
     done_year = y;
     return true;
@@ -79,7 +220,7 @@ inline void k85_ny_show(void) {
     if (!cv.createSprite(W, H)) return;
     const int NP = 110;
     k85_ny_part_t *ps = (k85_ny_part_t *)heap_caps_calloc(NP, sizeof(k85_ny_part_t), MALLOC_CAP_SPIRAM);
-    char (*L)[56] = (char (*)[56])heap_caps_calloc(20, 56, MALLOC_CAP_SPIRAM);
+    char (*L)[56] = (char (*)[56])heap_caps_calloc(32, 56, MALLOC_CAP_SPIRAM);
     if (!ps || !L) {
         if (ps) heap_caps_free(ps);
         if (L) heap_caps_free(L);
@@ -96,7 +237,7 @@ inline void k85_ny_show(void) {
     const bool ru = k85_lang_ru();
 
     int nl = 0;
-    auto add = [&](const char *s) { if (nl < 20) snprintf(L[nl++], 56, "%s", s); };
+    auto add = [&](const char *s) { if (nl < 32) snprintf(L[nl++], 56, "%s", s); };
     char ver[40], wh[48];
     snprintf(ver, sizeof(ver), "k85OS v%s", K85_FW_VERSION);
     snprintf(wh, sizeof(wh), ru ? "\u041f\u043e\u0436\u0435\u043b\u0430\u043d\u0438\u044f \u043d\u0430 %d \u0433\u043e\u0434:" : "Wishes for %d:", yr);
@@ -116,6 +257,14 @@ inline void k85_ny_show(void) {
     add(ru ? "\u0422\u0435\u043f\u043b\u0430 \u0438 \u0445\u043e\u0440\u043e\u0448\u0438\u0445 \u0434\u0440\u0443\u0437\u0435\u0439" : "Warm days and good friends");
     add(ru ? "\u0421\u0442\u0430\u0431\u0438\u043b\u044c\u043d\u043e\u0439 \u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0438 \u0432\u0435\u0441\u044c \u0433\u043e\u0434" : "Smooth firmware all year");
     add("");
+    add(ru ? "Тикток-тестер:" : "TikTok tester:");
+    add("@arduino1234364573");
+    add(ru ? "спасибо, что испытал" : "thanks for trying");
+    add(ru ? "прошивку и снял видео" : "it and making a video");
+    add("");
+    add(ru ? "Другу — спасибо" : "Thanks to a friend");
+    add(ru ? "за песню!" : "for the song!");
+    add("");
     add(ru ? "\u0414\u043e \u0432\u0441\u0442\u0440\u0435\u0447\u0438 \u0432 \u043d\u043e\u0432\u043e\u043c \u0433\u043e\u0434\u0443!" : "See you in the new year!");
 
     {   // quiet: the show never plays louder than 22 %
@@ -124,6 +273,8 @@ inline void k85_ny_show(void) {
         M5.Speaker.setVolume((uint8_t)(pct * 255 / 100));
     }
 
+    const float song_len = (float)k85_mp3_duration(k85_ny_song_path());   // K85NYFIN
+    const bool song = k85_ny_song_start();
     auto rnd = []() { return (float)(esp_random() & 0xFFFF) / 65535.0f; };
     static const uint32_t pal[6] = { (uint32_t)0xFF3030, (uint32_t)0xFFC83D, (uint32_t)0x4FC3F7, (uint32_t)0xFF80C0, (uint32_t)0x7BD88F, (uint32_t)0xFFFFFF };
     static const uint32_t tcol[3] = { (uint32_t)0xFFD54F, (uint32_t)0xFF6B6B, (uint32_t)0x7BD88F };
@@ -145,7 +296,7 @@ inline void k85_ny_show(void) {
             q.max = q.life = 0.8f + 0.7f * rnd();
             q.col = col;
         }
-        k85_play_tone(70 + (uint32_t)(rnd() * 70.0f), 45);   // a quiet pop
+        if (!song) k85_play_tone(70 + (uint32_t)(rnd() * 70.0f), 45);   // a quiet pop
     };
     auto tx = [&](int x, int y, const char *s, uint32_t col, int sz) {
         cv.setTextSize(sz);
@@ -179,6 +330,8 @@ inline void k85_ny_show(void) {
     float next_launch = 0.2f;
     int ti = 0;
     bool aborted = false;
+    int vol = k85_get_sound_volume(); if (vol > 22) vol = 22;   // K85NYVOL
+    int64_t vol_held = 0, vol_next = 0, vol_show = 0;
 
     while (true) {
         k85_input_update();
@@ -188,17 +341,31 @@ inline void k85_ny_show(void) {
         last = now;
         if (dt > 0.05f) dt = 0.05f;
         const float t = (float)(now - t0us) / 1000000.0f;
-        if (t >= t_end) break;
+        {   // K85NYVOL: hold B = louder, hold A = quieter (pins are low for the real and the web buttons)
+            const bool a = gpio_get_level((gpio_num_t)11) == 0, b = gpio_get_level((gpio_num_t)12) == 0;
+            if (a == b) vol_held = 0;
+            else if (!vol_held) vol_held = now;
+            else if (now - vol_held > 400000 && now >= vol_next) {
+                vol += b ? 5 : -5;
+                if (vol > 100) vol = 100;
+                if (vol < 0) vol = 0;
+                M5.Speaker.setVolume((uint8_t)(vol * 255 / 100));
+                vol_next = now + 200000;
+                vol_show = now + 1500000;
+            }
+        }
+        const bool fin = song ? (song_len > 30.0f && t >= song_len - 15.0f) : (t >= t_end);   // K85NYFIN
+        if ((song ? (!k85_ny_song_on && (fin || t >= t_end)) : (t >= t_end + 10.0f)) || t > 420.0f) break;
 
         const int64_t now_ms = now / 1000;
-        if (t < t_end - 1.0f && now_ms >= next_note) {
+        if (!song && t < t_end - 1.0f && now_ms >= next_note) {
             if (tune[ti][0]) k85_play_tone(tune[ti][0], tune[ti][1]);
             next_note = now_ms + tune[ti][1] + 30;
             ti = (ti + 1) % ntune;
         }
 
         next_launch -= dt;
-        if (next_launch <= 0.0f) {
+        if (!fin && next_launch <= 0.0f) {
             next_launch = (t < 3.0f) ? 0.35f + 0.4f * rnd() : 0.9f + 1.0f * rnd();
             for (int i = 0; i < 3; i++) {
                 if (rk[i].on) continue;
@@ -236,10 +403,11 @@ inline void k85_ny_show(void) {
             const int sz = (q.life > q.max * 0.5f) ? 2 : 1;
             cv.fillRect((int)q.x, (int)q.y, sz, sz, k85_ny_shade(q.col, pct));
         }
-        title(t);
+        if (song && k85_ny_song_on) k85_ny_dancer(cv, fin ? W / 2 : 26, H - 5, t);
+        if (!fin) title(t);
 
         cv.setClipRect(0, ctop, W, cbot - ctop);
-        if (t >= credit_start) {
+        if (!fin && t >= credit_start) {
             const int off = (int)((t - credit_start) * CS);
             for (int i = 0; i < nl; i++) {
                 const int y = cbot - off + i * LH;
@@ -250,15 +418,29 @@ inline void k85_ny_show(void) {
                 else if (i == 3 || i == 16) col = (uint32_t)0xFFD54F;
                 else if (i == 5) col = (uint32_t)0xFF6B6B;
                 else if (i == 8) col = (uint32_t)0x7BD88F;
+                if (L[i][0] == '@') col = (uint32_t)0x4FC3F7;
                 tx((W - k85_u8len(L[i]) * 6 * sz) / 2, y, L[i], col, sz);
             }
         }
         cv.clearClipRect();
+        if (now < vol_show) {
+            char vs[16];
+            snprintf(vs, sizeof(vs), "VOL %d%%", vol);
+            tx(W - (int)strlen(vs) * 6 - 4, 2, vs, (uint32_t)0xFFFFFF, 1);
+        }
+        if (fin) {   // K85NYFIN: only the wish is left
+            char last_s[40];
+            snprintf(last_s, sizeof(last_s), ru ? "Удачи в %d!" : "Good luck in %d!", yr);
+            int sz = 3;
+            while (sz > 1 && k85_u8len(last_s) * 6 * sz > W) sz--;
+            tx((W - k85_u8len(last_s) * 6 * sz) / 2, H / 2 - 4 * sz, last_s, (uint32_t)0xFFD54F, sz);
+        }
         cv.pushSprite(&M5.Display, 0, 0);
         vTaskDelay(pdMS_TO_TICKS(k85_headless_active() ? 70 : 20));   // K85NY9: lighter on the web
     }
 
     k85_speaker_stop();
+    k85_ny_song_stop(song);
     if (!aborted) {   // finale: the capybara in the festive hat
         cv.fillScreen((uint32_t)0x050A1A);
         ground();
@@ -285,12 +467,12 @@ static inline void k85_ny_menu(void) {
     while (true) {
         char l0[32];
         snprintf(l0, sizeof(l0), "Mode: %s", g_config.ny_mode == 1 ? "ON" : (g_config.ny_mode == 2 ? "OFF" : "Auto"));
-        const bool dev = (access("/littlefs/ny_test", F_OK) == 0);   // K85NY12: the test item is hidden unless this file exists
-        const char *items[3] = { l0, dev ? "Play show now" : "Back", "Back" };
+        const bool dev = true;   // K85NYPLAY   // K85NY12: the test item is hidden unless this file exists
+        const char *items[3] = { l0, dev ? "Play now" : "Back", "Back" };
         const int cnt = dev ? 3 : 2;
         int i = k85_run_list_menu("NEW YEAR", items, cnt, nullptr);
         if (i < 0 || i == cnt - 1) return;
         if (i == 0) { g_config.ny_mode = (g_config.ny_mode + 1) % 3; k85_config_save(); }
-        else k85_ny_show();
+        else { if (k85_ny_song_missing() && k85_wifi_is_connected()) { k85_show_message("Downloading song..."); k85_ny_song_fetch(); } k85_ny_show(); }
     }
 }

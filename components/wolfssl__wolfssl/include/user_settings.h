@@ -1,4 +1,4 @@
-﻿/* wolfssl-component include/user_settings.h
+/* wolfssl-component include/user_settings.h
  *
  * Copyright (C) 2006-2025 wolfSSL Inc.
  *
@@ -376,6 +376,8 @@
 
 /* Small Stack uses more heap. */
 #define WOLFSSL_SMALL_STACK
+#define ED25519_SMALL    /* K85_SIZE */
+#define CURVE25519_SMALL /* K85_SIZE */
 
 /* Full debugging turned off, but show malloc failure detail */
 /* #define DEBUG_WOLFSSL */

@@ -11,3 +11,4 @@ void k85_headless_log_ram(const char *tag);
 bool k85_headless_can_keep_wifi(void);      // BLE tools: true = enough internal RAM to leave WiFi/AP running
 bool k85_headless_bios_requested(void);     // main loop: the web page asked for the BIOS (one-shot)
 void k85_headless_cmd(const char *arg, char *out, size_t out_size);   // shell: headless [on|off]
+void k85_weblog_add(const char *s);       // K85_WEBTERM: line for the browser monitor

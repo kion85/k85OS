@@ -431,6 +431,75 @@ static size_t rle_encode(const uint8_t *src, size_t npx, uint8_t *dst, size_t ca
     return o;
 }
 
+// K85_WEBTERM: log ring for the browser monitor + shell access
+#include <cstdarg>
+#include "shell_commands.h"
+#define WL_SIZE 8192
+static EXT_RAM_BSS_ATTR char s_wl[WL_SIZE];
+static uint32_t s_wl_n = 0;
+static portMUX_TYPE s_wl_mux = portMUX_INITIALIZER_UNLOCKED;
+static vprintf_like_t s_wl_prev = nullptr;
+static bool hl_ap_pass(char *out, size_t n);
+
+void k85_weblog_add(const char *s) {
+    size_t n = strlen(s);
+    if (!n) return;
+    portENTER_CRITICAL(&s_wl_mux);
+    for (size_t i = 0; i < n; i++) s_wl[s_wl_n++ % WL_SIZE] = s[i];
+    if (s[n - 1] != '\n') s_wl[s_wl_n++ % WL_SIZE] = '\n';
+    portEXIT_CRITICAL(&s_wl_mux);
+}
+static int wl_vprintf(const char *fmt, va_list ap) {
+    va_list cp;
+    va_copy(cp, ap);
+    char line[128];
+    if (vsnprintf(line, sizeof(line), fmt, cp) > 0) k85_weblog_add(line);
+    va_end(cp);
+    return s_wl_prev ? s_wl_prev(fmt, ap) : 0;
+}
+static void k85_weblog_hook(void) {
+    if (!s_wl_prev) s_wl_prev = esp_log_set_vprintf(wl_vprintf);
+}
+static void h_log(int fd, const char *q) {
+    char v[16], ex[32];
+    uint32_t since = qparam(q, "s", v, sizeof(v)) ? (uint32_t)strtoul(v, nullptr, 10) : 0;
+    static EXT_RAM_BSS_ATTR char out[2048];
+    size_t n = 0;
+    portENTER_CRITICAL(&s_wl_mux);
+    if (since > s_wl_n) since = 0;
+    if (s_wl_n > WL_SIZE && since < s_wl_n - WL_SIZE) since = s_wl_n - WL_SIZE;
+    while (since < s_wl_n && n < sizeof(out)) out[n++] = s_wl[since++ % WL_SIZE];
+    portEXIT_CRITICAL(&s_wl_mux);
+    snprintf(ex, sizeof(ex), "X-S: %u\r\n", (unsigned)since);
+    send_resp(fd, "200 OK", "text/plain; charset=utf-8", out, n, ex);
+}
+// these need more stack than the web task has, or never return
+static bool wl_heavy(const char *p) {
+    static const char *const bad[] = { "wget", "curl", "watch", "tar" };
+    while (p) {
+        while (*p == ' ') p++;
+        for (const char *b : bad) {
+            const size_t k = strlen(b);
+            if (!strncmp(p, b, k) && (p[k] == 0 || p[k] == ' ' || p[k] == '|')) return true;
+        }
+        p = strchr(p, '|');
+        if (p) p++;
+    }
+    return false;
+}
+static void h_exec(int fd, const char *q) {
+    char pw[66], enc[240], cmd[160];
+    static EXT_RAM_BSS_ATTR char out[4096];
+    out[0] = 0;
+    if (!hl_ap_pass(pw, sizeof(pw))) snprintf(out, sizeof(out), "Set a Wi-Fi password (gear menu) and reboot to use the terminal.\n");
+    else if (!qparam(q, "c", enc, sizeof(enc))) snprintf(out, sizeof(out), "no command\n");
+    else {
+        url_decode(enc, cmd, sizeof(cmd));
+        if (wl_heavy(cmd)) snprintf(out, sizeof(out), "wget, curl, watch and tar are not available in the web terminal.\n");
+        else k85_shell_run_command(cmd, out, sizeof(out));
+    }
+    send_resp(fd, "200 OK", "text/plain; charset=utf-8", out, strlen(out), nullptr);
+}
 #include "web_page_gz.h"   // K85WEB1: the page is gzip-compressed (source: core/web/index.html)
 
 static void h_auth(int fd, const char *q, int64_t now) {
@@ -704,6 +773,50 @@ static void h_audio(int fd, const char *q, const char *req, int hdr_end) {
     fclose(f);
 }
 
+// K85_WEBFW: firmware update from the browser (signed images only)
+#include "firmware_flash.h"
+#include "core/heavy_lock.h"
+#include "esp_ota_ops.h"
+static bool hl_ap_pass(char *out, size_t n);
+
+static void h_fw(int fd, const char *q, const char *req, int len, int hdr_end) {
+    s_keep = false;
+    char pw[66], sig[140];
+    if (!hl_ap_pass(pw, sizeof(pw))) { send_err(fd, "403 Forbidden", "set a Wi-Fi password and reboot first"); return; }
+    if (g_config.ota_locked) { send_err(fd, "403 Forbidden", "OTA is locked in settings"); return; }
+    if (!qparam(q, "sig", sig, sizeof(sig)) || strlen(sig) != 128) { send_err(fd, "400 Bad Request", "bad signature file"); return; }
+    const esp_partition_t *slot = esp_ota_get_next_update_partition(nullptr);
+    const long cl = content_length(req, hdr_end);
+    if (!slot || cl < 100 * 1024 || cl > (long)slot->size) { send_err(fd, "400 Bad Request", "bad size"); return; }
+    K85HeavyLockGuard heavy_lock(3000);
+    if (!heavy_lock.held) { send_err(fd, "503 Service Unavailable", "device is busy"); return; }
+    if (!k85_fwflash_stream_begin()) { send_err(fd, "500 Internal Server Error", "cannot open the slot"); return; }
+
+    static EXT_RAM_BSS_ATTR uint8_t buf[4096];
+    long got = len - (hdr_end + 4);
+    if (got < 0) got = 0;
+    if (got > cl) got = cl;
+    bool ok = got == 0 || k85_fwflash_stream_write((const uint8_t *)req + hdr_end + 4, (size_t)got);
+    int64_t last = esp_timer_get_time();
+    while (ok && got < cl) {
+        const long left = cl - got;
+        const int r = recv(fd, buf, left > (long)sizeof(buf) ? sizeof(buf) : (size_t)left, 0);
+        if (r > 0) {
+            ok = k85_fwflash_stream_write(buf, (size_t)r);
+            got += r;
+            last = esp_timer_get_time();
+            s_sess_last = last;
+        } else if (r == 0 || (errno != EAGAIN && errno != EWOULDBLOCK) || esp_timer_get_time() - last > 15000000) {
+            ok = false;
+        }
+    }
+    if (!ok) { k85_fwflash_stream_abort(); send_err(fd, "500 Internal Server Error", "upload failed"); return; }
+    if (!k85_fwflash_stream_end_verified(sig)) { send_err(fd, "400 Bad Request", "signature or image check failed"); return; }
+    if (esp_ota_set_boot_partition(slot) != ESP_OK) { send_err(fd, "500 Internal Server Error", "cannot switch the slot"); return; }
+    send_json(fd, "{\"s\":\"ok\"}");
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    esp_restart();
+}
 // returns true when the connection stays open for the next request
 static bool handle(int fd) {
     static EXT_RAM_BSS_ATTR char req[1800];
@@ -744,6 +857,12 @@ static bool handle(int fd) {
         h_auth(fd, q, now);
     } else if (!authed(q, now)) {
         send_err(fd, "401 Unauthorized", "login");
+    } else if (!strcmp(full, "/api/log")) {
+        h_log(fd, q);
+    } else if (!strcmp(full, "/api/exec")) {
+        h_exec(fd, q);
+    } else if (!strcmp(full, "/api/fw") && !strcmp(method, "POST")) {
+        h_fw(fd, q, req, len, hdr_end);
     } else if (!strcmp(full, "/api/f")) {
         h_frame(fd, q);
     } else if (!strcmp(full, "/api/up") && !strcmp(method, "POST")) {
@@ -964,6 +1083,7 @@ static void hl_task(void *arg) {
 
 void k85_headless_start(void) {
     if (!s_active || s_started) return;
+    k85_weblog_hook();
     k85_voice_dl_abort();
     k85_wifi_init();
     unsigned fi = (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);
