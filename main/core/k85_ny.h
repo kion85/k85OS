@@ -467,7 +467,7 @@ static inline void k85_ny_menu(void) {
     while (true) {
         char l0[32];
         snprintf(l0, sizeof(l0), "Mode: %s", g_config.ny_mode == 1 ? "ON" : (g_config.ny_mode == 2 ? "OFF" : "Auto"));
-        const bool dev = true;   // K85NYPLAY   // K85NY12: the test item is hidden unless this file exists
+        const bool dev = (access("/littlefs/ny_test", F_OK) == 0);   // K85NYPLAY hidden   // K85NY12: the test item is hidden unless this file exists
         const char *items[3] = { l0, dev ? "Play now" : "Back", "Back" };
         const int cnt = dev ? 3 : 2;
         int i = k85_run_list_menu("NEW YEAR", items, cnt, nullptr);
