@@ -12,6 +12,7 @@
 #include "mp3_decode.h"
 #include "common.h"
 #include "wifi.h"
+#include "log.h"
 #include "driver/gpio.h"
 #include "heavy_lock.h"
 #include "esp_http_client.h"
@@ -72,15 +73,15 @@ inline bool k85_ny_song_fetch(void) {
     return ok;
 }
 inline void k85_ny_fetch_task(void *) {
-    k85_ny_song_fetch();
+    const bool got = k85_ny_song_fetch(); k85_log("ny song: %s", got ? "downloaded" : "download failed");
     vTaskDelete(nullptr);
 }
 inline void k85_ny_fetch_bg(void) {   // festive season only, one try per 10 minutes
     static int64_t next = 0;
     const int64_t now = esp_timer_get_time();
     if (now < next || !k85_festive() || !k85_wifi_is_connected() || !k85_ny_song_missing()) return;
-    next = now + 600000000LL;
-    xTaskCreate(k85_ny_fetch_task, "k85_nyget", 8192, nullptr, 3, nullptr);
+    next = now + 60000000LL;
+    if (xTaskCreate(k85_ny_fetch_task, "k85_nyget", 8192, nullptr, 3, nullptr) != pdPASS) k85_log("ny song: no RAM for the task");
 }
 
 // dancing capybara: the move changes every 4 seconds
@@ -467,7 +468,7 @@ static inline void k85_ny_menu(void) {
     while (true) {
         char l0[32];
         snprintf(l0, sizeof(l0), "Mode: %s", g_config.ny_mode == 1 ? "ON" : (g_config.ny_mode == 2 ? "OFF" : "Auto"));
-        const bool dev = (access("/littlefs/ny_test", F_OK) == 0);   // K85NYPLAY hidden   // K85NY12: the test item is hidden unless this file exists
+        struct stat nst; const bool dev = (stat("/littlefs/ny_test", &nst) == 0);   // K85NYPLAY: stat, access() did not work
         const char *items[3] = { l0, dev ? "Play now" : "Back", "Back" };
         const int cnt = dev ? 3 : 2;
         int i = k85_run_list_menu("NEW YEAR", items, cnt, nullptr);

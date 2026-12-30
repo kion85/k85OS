@@ -587,6 +587,7 @@ static long content_length(const char *req, int hdr_end) {
 static void h_upload(int fd, const char *q, const char *req, int len, int hdr_end) {
     s_keep = false;
     char enc[160], name[128];
+    { char pw[66]; if (!hl_ap_pass(pw, sizeof(pw))) { send_err(fd, "403 Forbidden", "set a Wi-Fi password first"); return; } }   // K85SEC10
     if (!qparam(q, "name", enc, sizeof(enc))) { send_err(fd, "400 Bad Request", "no name"); return; }
     url_decode(enc, name, sizeof(name));
     long cl = content_length(req, hdr_end);
@@ -817,6 +818,12 @@ static void h_fw(int fd, const char *q, const char *req, int len, int hdr_end) {
     vTaskDelay(pdMS_TO_TICKS(1000));
     esp_restart();
 }
+// read the rest of a rejected upload, so the browser gets the answer instead of a reset
+static void hl_drain(int fd) {
+    static EXT_RAM_BSS_ATTR char sink[1024];
+    const int64_t end = esp_timer_get_time() + 15000000;
+    while (esp_timer_get_time() < end && recv(fd, sink, sizeof(sink), 0) > 0) { }
+}
 // returns true when the connection stays open for the next request
 static bool handle(int fd) {
     static EXT_RAM_BSS_ATTR char req[1800];
@@ -863,10 +870,12 @@ static bool handle(int fd) {
         h_exec(fd, q);
     } else if (!strcmp(full, "/api/fw") && !strcmp(method, "POST")) {
         h_fw(fd, q, req, len, hdr_end);
+        hl_drain(fd);
     } else if (!strcmp(full, "/api/f")) {
         h_frame(fd, q);
     } else if (!strcmp(full, "/api/up") && !strcmp(method, "POST")) {
         h_upload(fd, q, req, len, hdr_end);
+        hl_drain(fd);
     } else if (!strcmp(full, "/api/ls")) {
         h_ls(fd, q);
     } else if (!strcmp(full, "/api/audio")) {

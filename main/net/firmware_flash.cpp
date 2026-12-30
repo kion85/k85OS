@@ -173,6 +173,7 @@ bool k85_fwflash_list_available(char out_names[][64], char out_urls[][256], char
 
         size_t nlen = strlen(name->valuestring);
         if (nlen <= 4 || strcasecmp(name->valuestring + nlen - 4, ".bin") != 0) continue;
+        if (nlen > 9 && strcasecmp(name->valuestring + nlen - 9, "_full.bin") == 0) continue;   // K85SEC10
 
         snprintf(out_names[found], 64, "%.63s", name->valuestring);
         snprintf(out_urls[found], 256, "%.255s", dl_url->valuestring);

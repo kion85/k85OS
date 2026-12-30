@@ -121,8 +121,10 @@ bool k85_ota_check_update(char *out_version, size_t ver_size, char *out_url, siz
                 cJSON *name = cJSON_GetObjectItem(asset, "name");
                 cJSON *dl_url = cJSON_GetObjectItem(asset, "browser_download_url");
                 if (cJSON_IsString(name) && cJSON_IsString(dl_url)) {
-                    size_t nlen = strlen(name->valuestring);
-                    if (nlen > 4 && strcmp(name->valuestring + nlen - 4, ".bin") == 0) {
+                    
+                    char want[64];   // K85SEC10: only the main image of this release, never _full or another board
+                    snprintf(want, sizeof(want), "k85OS_%s.bin", tag_str);
+                    if (strcmp(name->valuestring, want) == 0) {
                         snprintf(out_version, ver_size, "%s", tag_str);
                         snprintf(out_url, url_size, "%s", dl_url->valuestring);
 

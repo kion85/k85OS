@@ -21,6 +21,7 @@
 
 #include <dirent.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstring>
 
@@ -337,6 +338,43 @@ static int fb_list_entries(const char *dir_path, FbEntry out[], int max_n) {
 }
 
 // Полноценный браузер: заходим в папки, поднимаемся через "..", видим размеры файлов.
+// K85FBNEW: new folder / new file / rename and delete the current folder
+static void fb_note(const char *s) { k85_show_message(s); wait_ab_exit(); }
+static bool fb_name_ok(const char *s) { return s[0] && strcmp(s, ".") && !strstr(s, "..") && !strpbrk(s, "/\\"); }
+static void fb_extra(char *current, size_t cur_size, int what) {
+    char name[48] = "", path[300];
+    if (what == 3) {
+        k85_show_message("Delete this folder?\n(must be empty)\nB=confirm A+B=cancel");
+        while (true) {
+            k85_input_update();
+            if (k85_ab_held(500)) { k85_wait_ab_release(); return; }
+            if (k85_btn_b_pressed()) break;
+            vTaskDelay(pdMS_TO_TICKS(30));
+        }
+        if (k85_is_blocked_path(current) || rmdir(current) != 0) { fb_note("Not deleted\n(not empty?)\nA+B=back"); return; }
+        char *s = strrchr(current, '/');
+        if (s && s != current) *s = 0;
+        fb_note("Deleted!\nA+B=back");
+        return;
+    }
+    const char *prompt = what == 0 ? "Folder name:" : (what == 1 ? "File name:" : "New folder name:");
+    if (!k85_text_input(prompt, "", name, sizeof(name))) return;
+    if (!fb_name_ok(name)) { fb_note("Bad name\nA+B=back"); return; }
+    char *slash = strrchr(current, '/');
+    if (what == 2 && slash) snprintf(path, sizeof(path), "%.*s/%s", (int)(slash - current), current, name);
+    else snprintf(path, sizeof(path), "%s/%s", current, name);
+    struct stat st;
+    if (k85_is_blocked_path(path) || stat(path, &st) == 0) { fb_note("Already exists\nor protected\nA+B=back"); return; }
+    bool ok = false;
+    if (what == 0) ok = mkdir(path, 0755) == 0;
+    else if (what == 1) { FILE *f = fopen(path, "wb"); ok = f && fclose(f) == 0; }
+    else {
+        ok = !k85_is_blocked_path(current) && rename(current, path) == 0;
+        if (ok) snprintf(current, cur_size, "%s", path);
+    }
+    fb_note(ok ? "Done!\nA+B=back" : "Failed\nA+B=back");
+}
+
 static void browse_dir(const char *root) {
     char current[256];
     snprintf(current, sizeof(current), "%s", root);
@@ -359,7 +397,7 @@ static void browse_dir(const char *root) {
 
         bool at_root = (strcmp(current, root) == 0);
         static EXT_RAM_BSS_ATTR char labels[K85_FB_MAX_ENTRIES][64];
-        const char *items[K85_FB_MAX_ENTRIES + 2];
+        const char *items[K85_FB_MAX_ENTRIES + 8];
 
         int idx_offset = 0;
         if (!at_root) items[idx_offset++] = "..";
@@ -372,11 +410,19 @@ static void browse_dir(const char *root) {
             }
             items[idx_offset + i] = labels[i];
         }
-        items[idx_offset + n] = "Back (exit)";
+        int extra_n = 0;   // K85FBNEW
+        items[idx_offset + n + extra_n++] = "+ New folder";
+        items[idx_offset + n + extra_n++] = "+ New file";
+        if (!at_root) {
+            items[idx_offset + n + extra_n++] = "Rename folder";
+            items[idx_offset + n + extra_n++] = "Delete folder";
+        }
+        items[idx_offset + n + extra_n] = "Back (exit)";
 
-        int total = idx_offset + n + 1;
+        int total = idx_offset + n + extra_n + 1;
         int sel = k85_run_list_menu(current, items, total, nullptr);
         if (sel < 0 || sel == total - 1) return;
+        if (sel >= idx_offset + n) { fb_extra(current, sizeof(current), sel - (idx_offset + n)); continue; }
 
         if (!at_root && sel == 0) {
             char *last_slash = strrchr(current, '/');
